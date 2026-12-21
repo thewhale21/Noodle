@@ -27,7 +27,7 @@ import (
 //go:embed payload/noodle.exe
 var payload []byte
 
-var version = "0.5.0-dev"
+var version = "0.5.1-dev"
 
 const title = "Noodle Setup"
 

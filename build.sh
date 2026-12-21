@@ -3,7 +3,7 @@
 # Cross-compiles from any OS. REPO=owner/name sets which GitHub repository the app checks for updates.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="${VERSION:-0.5.0}"
+VERSION="${VERSION:-0.5.1}"
 REPO="${REPO:-$(git remote get-url origin 2>/dev/null | sed -E 's#.*github\.com[:/]+([^/]+/[^/.]+)(\.git)?$#\1#' || true)}"
 
 echo "== tests (portable parts)"
