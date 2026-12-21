@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{TITLE}}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/ui/theme.css">
+<style>
+  .win { display: grid; grid-template-columns: 252px 1fr; height: 100vh; }
+  .art { background: linear-gradient(180deg, var(--tile), var(--side)); border-right: 1px solid var(--line); padding: 28px 24px 22px; display: flex; flex-direction: column; align-items: center; position: relative; overflow: hidden; }
+  .art .stage { width: 188px; height: 188px; margin-top: 6px; display: grid; place-items: center; }
+  .art .stage img { transition: opacity .18s, transform .3s cubic-bezier(.3,1.4,.5,1); }
+  .art .stage img.swap { opacity: 0; transform: scale(.9) translateY(6px); }
+  .art .say { margin-top: 6px; text-align: center; font-size: 13px; line-height: 18px; color: var(--muted); min-height: 54px; max-width: 200px; }
+  .art .say b { color: var(--fg); }
+  .steps { margin-top: auto; align-self: stretch; display: flex; flex-direction: column; gap: 2px; }
+  .steps div { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 6px; font-size: 13px; font-weight: 600; color: var(--faint); border-radius: 8px; }
+  .steps i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); display: grid; place-items: center; font-style: normal; font-size: 10px; }
+  .steps .on { color: var(--fg); }
+  .steps .on i { border-color: var(--bar); background: var(--bar); color: #fff; }
+  .steps .done i { border-color: var(--bar); color: var(--accent); }
+  .steps .done i::after { content: ""; width: 7px; height: 4px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-1px) rotate(-45deg); }
+  .steps .done { color: var(--muted); }
+  .steps .done i span, .steps .on i span { }
+  .steps .done i span { display: none; }
+
+  .body { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+  .content { flex: 1; overflow-y: auto; padding: 32px 36px 12px; }
+  .content > .step { animation: rise .26s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateX(14px); } }
+  .back > .step { animation-name: riseBack; }
+  @keyframes riseBack { from { opacity: 0; transform: translateX(-14px); } }
+  .content h1 { margin-bottom: 6px; }
+  .content .lead { color: var(--muted); margin-bottom: 20px; font-size: 15px; line-height: 22px; }
+  .bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 36px 22px; }
+  .bar .sp { flex: 1; }
+  .sect { margin: 20px 0 8px; }
+  .card.pad { padding: 14px 16px; }
+  .field { display: flex; gap: 8px; margin-top: 8px; }
+  .field .input { flex: 1; user-select: text; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .pick { appearance: none; border: 2px solid transparent; background: var(--bg); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 10px; text-align: center; cursor: pointer; transition: border-color .12s; }
+  .pick:hover { border-color: var(--line-strong); }
+  .pick[aria-checked="true"] { border-color: var(--bar); background: color-mix(in srgb, var(--track) 55%, var(--bg)); }
+  .pick .t { font-weight: 650; margin-top: 8px; }
+  .pick .d { color: var(--muted); font-size: 12px; line-height: 16px; margin-top: 2px; }
+  .pick .ic { width: 40px; height: 40px; margin: 0 auto; border-radius: 12px; background: var(--tile); display: grid; place-items: center; }
+  .pick .ic svg { width: 22px; height: 22px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .pick .tile { width: 58px; height: 58px; margin: 0 auto; }
+  .pick.sm { padding: 10px 6px; } .pick.sm .t { font-size: 13px; margin-top: 6px; }
+  .times { display: flex; align-items: center; gap: 8px; }
+  .times input[type=time] { width: 108px; }
+  .sum { display: grid; grid-template-columns: 112px 1fr; gap: 6px 12px; font-size: 13px; }
+  .sum dt { color: var(--muted); } .sum dd { margin: 0; font-weight: 600; }
+  .tip { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-size: 13px; line-height: 18px; margin-top: 10px; }
+
+  /* progress */
+  .todo { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .todo li { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; color: var(--faint); font-weight: 600; transition: all .2s; }
+  .todo li .mk { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); display: grid; place-items: center; }
+  .todo li.active { color: var(--fg); background: var(--bg); box-shadow: var(--shadow); }
+  .todo li.active .mk { border-color: var(--line); border-top-color: var(--bar); animation: spin .8s linear infinite; }
+  .todo li.done { color: var(--muted); }
+  .todo li.done .mk { background: var(--ok); border-color: var(--ok); }
+  .todo li.done .mk::after { content: ""; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+  .todo li.skipped { opacity: .55; text-decoration: line-through; }
+  .todo li.error { color: var(--danger); } .todo li.error .mk { border-color: var(--danger); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* tray mock */
+  .tray { margin: 6px 0 0; border-radius: 12px; background: #1F1B19; color: #EDE7E2; height: 52px; display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding: 0 18px; position: relative; font-size: 12px; box-shadow: var(--shadow); }
+  .tray .ic { width: 16px; height: 16px; opacity: .8; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tray .me { position: relative; width: 28px; height: 28px; border-radius: 8px; background: rgba(255,255,255,.1); display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bar); animation: pulse 2s ease-in-out infinite; }
+  .tray .me img { width: 20px; height: 20px; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(217,119,87,.0); } }
+  .tray .clk { text-align: right; line-height: 14px; font-variant-numeric: tabular-nums; }
+  .arrow { position: absolute; right: 70px; top: -26px; font-size: 12px; font-weight: 650; color: var(--accent); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="win">
+  <aside class="art" aria-hidden="false">
+    <div class="stage" id="stage"></div>
+    <div class="say" id="say"></div>
+    <div class="steps" id="steps" aria-label="Progress"></div>
+  </aside>
+  <div class="body">
+    <div class="content" id="content" tabindex="-1"></div>
+    <div class="bar" id="bar"></div>
+  </div>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<script>window.__T = "{{TOKEN}}";</script>
+<script src="/ui/common.js"></script>
+<script>
+const ICONS = {
+  neck: '<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M12 9v5M7 21c0-4 2-7 5-7s5 3 5 7"/></svg>',
+  hips: '<svg viewBox="0 0 24 24"><path d="M6 4h12M8 4c0 6-3 7-3 11M16 4c0 6 3 7 3 11M9 20l1-5M15 20l-1-5"/></svg>',
+  all: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M4 10l8 1 8-1M9 21l3-7 3 7"/></svg>',
+};
+const FOCUS = [
+  { id: "neck", title: "Tech neck", d: "Neck, shoulders, upper back", icon: "neck" },
+  { id: "hips", title: "Tight hips", d: "Hips, calves, posture", icon: "hips" },
+  { id: "all", title: "Everything", d: "A bit of each", icon: "all" },
+];
+const INTERVALS = [15, 20, 30, 45, 60, 90];
+const STEPS = [
+  { id: "welcome", label: "Welcome", pose: "wave" },
+  { id: "rhythm", label: "Your rhythm", pose: "idle" },
+  { id: "day", label: "Your day", pose: "idle" },
+  { id: "focus", label: "Your stretches", pose: "walk" },
+  { id: "finish", label: "Finish up", pose: "idle" },
+];
+const SAY = {
+  welcome: "Hi, I'm <b>{n}</b>. I'll nudge you to stand up and stretch.",
+  rhythm: "How often should I <b>tap you on the shoulder</b>?",
+  day: "I'll stay out of the way when you need me to.",
+  focus: "Tell me what's <b>stiff</b>.",
+  finish: "Nearly there. One last look.",
+  installing: "Setting things up…",
+  done: "All set! <b>See you soon.</b>",
+  error: "Hmm. That didn't go to plan.",
+};
+const minLabel = m => m >= 60 && m % 60 === 0 ? (m / 60) + (m === 60 ? " hour" : " hours") : m + " min";
+
+let I = null;            // init info from the program
+let A = null;            // the answers
+let step = 0, view = "step", back = false, progress = null, poll = null, plan = null, errMsg = "";
+const hashStep = (location.hash.match(/step=(\w+)/) || [])[1];
+
+const castName = id => (I.casts.find(c => c.id === id) || {}).name || "Toni";
+const verb = () => I.existing ? "Update" : "Install";
+
+async function boot() {
+  I = await api("init");
+  const c = I.config;
+  A = {
+    installDir: I.installDir, mode: c.mode, cooldownMinutes: c.cooldownMinutes, delaySeconds: c.delaySeconds,
+    quietEnabled: c.quietHours.enabled, quietStart: c.quietHours.start, quietEnd: c.quietHours.end,
+    hold: c.holdDuringCalls, announce: c.announce,
+    focus: c.focus === "custom" ? "all" : c.focus, character: c.character,
+    atLogin: true, startMenu: true, connect: c.mode === "claude" && !I.connected,
+  };
+  if (hashStep) { const i = STEPS.findIndex(s => s.id === hashStep); if (i >= 0) step = i; if (hashStep === "done") view = "done"; if (hashStep === "installing") { view = "installing"; progress = { steps: [{ id: "a", label: "Closing any running Noodle", state: "done" }, { id: "b", label: "Copying Noodle", state: "active" }, { id: "c", label: "Saving your choices", state: "pending" }, { id: "d", label: "Start menu and sign-in", state: "pending" }, { id: "e", label: "Starting Noodle", state: "pending" }] }; } }
+  render();
+}
+
+function setPose(pose) {
+  const st = $("#stage"), want = `/figures/${A.character}/${pose}.svg`;
+  const cur = st.querySelector("img");
+  if (cur && cur.getAttribute("src") === want) return;
+  const img = new Image();
+  img.width = img.height = 172; img.alt = ""; img.onerror = () => { img.onerror = null; img.src = `/figures/${A.character}/idle.svg`; }; img.src = want;
+  if (cur) { cur.classList.add("swap"); setTimeout(() => st.replaceChildren(img), 140); } else st.replaceChildren(img);
+}
+
+function render() {
+  const key = view === "step" ? STEPS[step].id : view;
+  setPose(view === "done" ? "wave" : view === "installing" ? "walk" : view === "error" ? "peek" : STEPS[step].pose);
+  $("#say").innerHTML = (SAY[key] || "").replace("{n}", esc(castName(A.character)));
+  $("#steps").innerHTML = STEPS.map((s, i) => {
+    const done = view === "installing" || view === "done" || view === "error" ? i < STEPS.length : i < step;
+    const on = view === "step" && i === step;
+    return `<div class="${on ? "on" : done ? "done" : ""}"><i><span>${i + 1}</span></i>${s.label}</div>`;
+  }).join("");
+  const c = $("#content"), b = $("#bar");
+  c.className = "content" + (back ? " back" : "");
+  const v = VIEWS[key]();
+  c.innerHTML = `<div class="step">${v.html}</div>`;
+  b.innerHTML = v.bar;
+  document.title = "Noodle Setup";
+  if (v.after) v.after();
+  c.scrollTop = 0;
+  const f = c.querySelector("[autofocus]") || c.querySelector("[aria-checked=true]") || c.querySelector("h1");
+  if (f) { if (!f.hasAttribute("tabindex") && f.tagName === "H1") f.tabIndex = -1; f.focus({ preventScroll: true }); }
+}
+function rerender() {   // keep focus on a control while its siblings change
+  const k = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+  const top = $("#content").scrollTop; const s = $("#content .step");
+  const key = view === "step" ? STEPS[step].id : view;
+  const v = VIEWS[key]();
+  s.style.animation = "none"; s.innerHTML = v.html; $("#bar").innerHTML = v.bar; if (v.after) v.after();
+  $("#say").innerHTML = (SAY[key] || "").replace("{n}", esc(castName(A.character)));
+  $("#content").scrollTop = top;
+  if (k) { const el = $(`[data-k="${k}"]`); if (el) el.focus({ preventScroll: true }); }
+}
+
+const nav = (next, label, extra = "") => `
+  ${step > 0 ? '<button class="btn quiet" data-nav="back">Back</button>' : ""}<span class="sp"></span>${extra}
+  <button class="btn primary" data-nav="next" data-k="next" ${next === false ? "disabled" : ""}>${label || "Continue"}</button>`;
+
+const sw = (k, on, label, hint, extra = "") => `<div class="row"><div class="grow"><div class="label">${label}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>${extra}<button class="switch" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-k="${k}" data-sw="${k}"></button></div>`;
+
+const VIEWS = {
+  welcome() {
+    return { html: `
+      <h1>Let's get you stretching</h1>
+      <p class="lead">${I.existing ? "Noodle is already on this PC. This will update it and keep your settings as the starting point." : "Noodle pops up a quick desk stretch every so often. It takes about a minute to set up, and you can change any of it later."}</p>
+      <div class="group">
+        <div class="row"><div class="grow"><div class="label">Just for you</div><div class="hint">No admin rights needed, and nothing is installed for other users.</div></div></div>
+        <div class="row"><div class="grow"><div class="label">Stays on your PC</div><div class="hint">No account, no tracking. Your settings live in one small folder.</div></div></div>
+        <div class="row"><div class="grow"><div class="label">Easy to remove</div><div class="hint">Windows Settings › Apps, like any other app.</div></div></div>
+      </div>
+      <div class="sect" style="margin-top:18px"><span class="small muted">Installs to <span style="user-select:text" id="dirShown">${esc(A.installDir)}</span> · <a class="link" data-nav="dir" style="cursor:pointer;color:var(--accent);font-weight:600">Change</a></span>
+        <div class="field" id="dirField" hidden><input class="input" id="dir" value="${esc(A.installDir)}" aria-label="Install folder" spellcheck="false"><button class="btn sm" data-nav="dirok">OK</button></div></div>`,
+      bar: `<span class="sp"></span><button class="btn primary" data-nav="next" data-k="next" autofocus>Get started</button>` };
+  },
+
+  rhythm() {
+    const timer = A.mode === "timer";
+    return { html: `
+      <h1>How should I remind you?</h1>
+      <p class="lead">Pick what suits how you work.</p>
+      <div class="opts" role="radiogroup" aria-label="Remind me">
+        <button class="opt" role="radio" aria-checked="${timer}" data-mode="timer" data-k="mode-timer"><span class="dot"></span><span><div class="t">On a timer<span class="badge">Recommended</span></div><div class="d">A stretch every so often while you're at your PC.</div></span></button>
+        <button class="opt" role="radio" aria-checked="${!timer}" data-mode="claude" data-k="mode-claude"><span class="dot"></span><span><div class="t">While Claude Code works</div><div class="d">A stretch when Claude has been busy a while, so you stretch while you wait. You'll link it on the last step.</div></span></button>
+      </div>
+      <div class="sect"><h2>${timer ? "How often?" : "At most how often?"}</h2></div>
+      <div class="chips" role="radiogroup" aria-label="Interval">${INTERVALS.map(v => `<button class="chip" role="radio" aria-checked="${A.cooldownMinutes === v}" data-iv="${v}" data-k="iv-${v}">${minLabel(v)}</button>`).join("")}
+        <span class="stepper"><input class="input num" id="iv" type="number" min="1" max="1440" value="${A.cooldownMinutes}" aria-label="Custom minutes" data-k="ivn"><span class="muted">min</span></span></div>
+      <p class="small faint" style="margin-top:10px">Roughly every 20 to 30 minutes works well for most people.</p>`,
+      bar: nav() };
+  },
+
+  day() {
+    return { html: `
+      <h1>Fit around your day</h1>
+      <p class="lead">So a stretch never lands at a bad moment.</p>
+      <div class="group">
+        ${sw("hold", A.hold, "Hold during calls", "No cards while your microphone or camera is in use.")}
+        ${sw("quiet", A.quietEnabled, "Quiet hours", "No cards between these times.", A.quietEnabled ? `<div class="times"><input class="input num" type="time" id="qs" value="${esc(A.quietStart)}" aria-label="Quiet from" data-k="qs"><span class="muted">to</span><input class="input num" type="time" id="qe" value="${esc(A.quietEnd)}" aria-label="Quiet until" data-k="qe"></div>` : "")}
+        ${sw("announce", A.announce, "Say “It's time to stretch!” first", "A quick wave from " + esc(castName(A.character)) + " before each exercise.")}
+      </div>
+      <p class="small faint" style="margin-top:12px">You can snooze or pause any card, and change all of this later from Settings.</p>`,
+      bar: nav() };
+  },
+
+  focus() {
+    return { html: `
+      <h1>What would you like to loosen up?</h1>
+      <p class="lead">I'll pick stretches to match.</p>
+      <div class="grid3" role="radiogroup" aria-label="Focus">${FOCUS.map(f => `<button class="pick" role="radio" aria-checked="${A.focus === f.id}" data-focus="${f.id}" data-k="f-${f.id}"><div class="ic">${ICONS[f.icon]}</div><div class="t">${f.title}</div><div class="d">${f.d}</div></button>`).join("")}</div>
+      <div class="sect"><h2>Choose your stretch buddy</h2></div>
+      <div class="grid5" role="radiogroup" aria-label="Stretch buddy">${I.casts.map(k => `<button class="pick sm" role="radio" aria-checked="${A.character === k.id}" data-char="${k.id}" data-k="c-${k.id}"><div class="tile">${fig(k.id, "idle", 46)}</div><div class="t">${esc(k.name)}</div></button>`).join("")}</div>`,
+      bar: nav() };
+  },
+
+  finish() {
+    const f = FOCUS.find(x => x.id === A.focus);
+    const when = A.mode === "timer" ? "Every " + minLabel(A.cooldownMinutes) : "While Claude Code works";
+    const needs = A.mode === "claude" && !A.connect;
+    return { html: `
+      <h1>Ready when you are</h1>
+      <p class="lead">Last choices, then I'll ${I.existing ? "update" : "install"} Noodle.</p>
+      <div class="group">
+        ${sw("atLogin", A.atLogin, "Open Noodle when I sign in", "So reminders are there when your day starts.")}
+        ${sw("startMenu", A.startMenu, "Add a Start menu shortcut", "Handy for opening settings later.")}
+        ${sw("connect", A.connect, "Link with Claude Code", A.mode === "claude" ? "Needed for “While Claude Code works”." : "Optional. Adds two small hooks to Claude Code's settings.")}
+      </div>
+      ${A.connect ? `<div class="card pad" style="margin-top:12px"><div class="small muted" style="margin-bottom:6px">This is the change to <b>${esc(I.hookPath)}</b>. Your current file is backed up first.</div><pre class="diff" id="plan">${plan === null ? "Working it out…" : plan.error ? esc(plan.error) : plan.changed ? diffHTML(plan.diff) : "Already linked. Nothing to change."}</pre></div>` : ""}
+      ${needs ? `<div class="tip"><span>⚠</span><span>Without the Claude Code link, “While Claude Code works” won't show any cards. You can link it later from Settings.</span></div>` : ""}
+      <div class="sect"><h3>Your setup</h3></div>
+      <div class="card pad"><dl class="sum" style="margin:0">
+        <dt>Reminders</dt><dd>${esc(when)}</dd><dt>Focus</dt><dd>${f ? f.title : "Everything"} with ${esc(castName(A.character))}</dd>
+        <dt>Keeps quiet</dt><dd>${[A.hold ? "during calls" : "", A.quietEnabled ? A.quietStart + " to " + A.quietEnd : ""].filter(Boolean).join(", ") || "never"}</dd></dl></div>`,
+      bar: nav(true, I.existing ? "Update Noodle" : "Install Noodle"), after: () => { if (A.connect && plan === null) loadPlan(); } };
+  },
+
+  installing() {
+    return { html: `<h1>${I.existing ? "Updating" : "Installing"} Noodle</h1><p class="lead">This only takes a moment.</p>
+      <ul class="todo" aria-live="polite">${(progress ? progress.steps : []).map(s => `<li class="${s.state}"><span class="mk"></span>${esc(s.label)}</li>`).join("")}</ul>`,
+      bar: `<span class="sp"></span><button class="btn primary" disabled>Working…</button>` };
+  },
+
+  error() {
+    return { html: `<h1>Something went wrong</h1><p class="lead">Noodle wasn't fully installed.</p>
+      <div class="card pad" style="border-left:4px solid var(--danger)"><div style="white-space:pre-wrap;user-select:text">${esc(errMsg)}</div></div>
+      <p class="small muted" style="margin-top:12px">If it's a file in use, close Noodle from its tray icon and try again.</p>`,
+      bar: `<button class="btn quiet" data-nav="finishclose">Close</button><span class="sp"></span><button class="btn primary" data-nav="retry" autofocus>Try again</button>` };
+  },
+
+  done() {
+    const first = A.mode === "timer" ? "Your first stretch is due in about " + minLabel(A.cooldownMinutes) + "." : "Cards will appear while Claude Code is busy.";
+    const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return { html: `
+      <h1>You're all set</h1>
+      <p class="lead">${esc(castName(A.character))} is running. ${first}</p>
+      <div style="position:relative;margin-top:34px"><div class="arrow">Find me here ↓</div>
+        <div class="tray" role="img" aria-label="The taskbar notification area, with the Noodle icon next to the clock">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>
+          <svg class="ic" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r=".8"/></svg>
+          <span class="me"><img src="/favicon.ico" alt=""></span>
+          <div class="clk">${t}</div></div></div>
+      <p class="small muted" style="margin-top:12px">Not there? Click the <b>^</b> arrow by the clock and drag the noodle out so it stays visible.</p>
+      <div class="sect" style="margin-top:22px"><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-nav="tryit" data-k="try">Show me a stretch</button><button class="btn" data-nav="settings" data-k="set">Open settings</button></div></div>`,
+      bar: `<span class="sp"></span><button class="btn primary" data-nav="finishclose" data-k="close" autofocus>Done</button>` };
+  },
+};
+
+async function loadPlan() {
+  plan = null;
+  try { plan = await api("hookplan", { connect: true, installDir: A.installDir }); } catch (e) { plan = { error: e.message }; }
+  if (view === "step" && STEPS[step].id === "finish") { const p = $("#plan"); if (p) rerender(); }
+}
+
+async function startInstall() {
+  view = "installing"; back = false;
+  progress = { steps: [] };
+  render();
+  try { await api("install", A); } catch (e) { errMsg = e.message; view = "error"; return render(); }
+  clearInterval(poll);
+  poll = setInterval(async () => {
+    try {
+      progress = await api("progress");
+      if (progress.error) { clearInterval(poll); errMsg = progress.error; view = "error"; return render(); }
+      if (progress.done) { clearInterval(poll); setTimeout(() => { view = "done"; render(); }, 450); }
+      if (view === "installing") { const s = $("#content .step"); const v = VIEWS.installing(); s.style.animation = "none"; s.innerHTML = v.html; }
+    } catch (e) { /* the program may be restarting a step; keep polling */ }
+  }, 300);
+}
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button, a[data-nav]");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.nav === "next") { if (view === "step" && STEPS[step].id === "finish") return startInstall(); back = false; step = Math.min(step + 1, STEPS.length - 1); render(); }
+  else if (d.nav === "back") { back = true; step = Math.max(0, step - 1); render(); }
+  else if (d.nav === "dir") { $("#dirField").hidden = false; $("#dir").focus(); }
+  else if (d.nav === "dirok") { A.installDir = $("#dir").value.trim() || I.installDir; $("#dirShown").textContent = A.installDir; $("#dirField").hidden = true; plan = null; }
+  else if (d.nav === "retry") { view = "step"; step = STEPS.length - 1; back = true; render(); }
+  else if (d.nav === "tryit") { api("launch", { what: "show" }).catch(x => toast(x.message, true)); }
+  else if (d.nav === "settings") { api("launch", { what: "settings" }).catch(x => toast(x.message, true)); }
+  else if (d.nav === "finishclose") { api("finish").catch(() => {}); }
+  else if (d.mode) { A.mode = d.mode; A.connect = d.mode === "claude"; plan = null; rerender(); }
+  else if (d.iv) { A.cooldownMinutes = Number(d.iv); rerender(); }
+  else if (d.focus) { A.focus = d.focus; rerender(); }
+  else if (d.char) { A.character = d.char; setPose(STEPS[step].pose); rerender(); }
+  else if (d.sw) {
+    const on = t.getAttribute("aria-checked") !== "true";
+    const m = { hold: "hold", quiet: "quietEnabled", announce: "announce", atLogin: "atLogin", startMenu: "startMenu", connect: "connect" };
+    A[m[d.sw]] = on; if (d.sw === "connect") plan = null; rerender();
+  }
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "iv") { const v = Math.max(1, Math.min(1440, Math.round(Number(t.value) || 20))); A.cooldownMinutes = v; rerender(); }
+  else if (t.id === "qs") A.quietStart = t.value || A.quietStart;
+  else if (t.id === "qe") A.quietEnd = t.value || A.quietEnd;
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.id === "dir") { e.preventDefault(); $('[data-nav="dirok"]').click(); }
+});
+boot().catch(e => { document.body.innerHTML = `<p style="padding:30px">${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>

@@ -1,0 +1,544 @@
+// Package engine is all the scheduling logic, ported from Posture.swift. It lives in the single app
+// process, so concurrent Claude sessions just send events here and can never produce two cards.
+package engine
+
+import (
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"noodle/internal/store"
+)
+
+// Card is whatever shows the card on screen. Implementations must not call back into the Engine
+// synchronously from these methods (page actions arrive later, on their own goroutine).
+type Card interface {
+	Show(payload map[string]any, position string, inset float64, function string)
+	SetSubtitle(text string)
+	Hide(reason string)
+}
+
+// Env is what the engine needs from the operating system.
+type Env struct {
+	IdleSeconds func() float64 // seconds since the last keyboard or mouse input
+	OnCall      func() bool    // some app is using the mic or camera
+	Debug       func(string)
+}
+
+// Timings. Variables, not constants, so tests can shrink them.
+var (
+	WaitSeconds       = 60.0  // an untouched card bows out after this
+	ReadingSeconds    = 180.0 // How to open, or the intro
+	SetGraceSeconds   = 20.0  // a started set finishes itself; this is only a backstop
+	IdleBreakSeconds  = 300.0 // this long away from the keyboard counts as a break, and restarts the timer
+	IdleSkipSeconds   = 90.0  // the timer holds a card while you're not at the keyboard
+	TimerTickInterval = 15 * time.Second
+)
+
+const (
+	WorkingSubtitle = "Claude's on it. Good time for a quick one."
+	ManualSubtitle  = "Quick one while you're here."
+	StoppedSubtitle = "Claude's done, finish your set"
+	TimerSubtitle   = "Been a while. Quick one?"
+)
+
+func secs(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
+
+type Engine struct {
+	Store    *store.Store
+	Card     Card
+	Env      Env
+	OnChange func() // something the tray shows changed (count, pause, mode); called on its own goroutine
+
+	mu              sync.Mutex
+	delayTimer      *time.Timer
+	dismissTimer    *time.Timer
+	current         *store.Exercise
+	setSeconds      float64
+	stopped         bool
+	started         bool
+	welcomeShowing  bool
+	hovering        bool
+	dismissDeadline time.Time
+	dismissOutcome  string
+	timerSince      time.Time
+	quit            chan struct{}
+}
+
+func New(st *store.Store, card Card, env Env) *Engine {
+	if env.Debug == nil {
+		env.Debug = func(string) {}
+	}
+	return &Engine{Store: st, Card: card, Env: env, timerSince: time.Now(), quit: make(chan struct{})}
+}
+
+// Start runs the timer-mode ticker.
+func (e *Engine) Start() {
+	go func() {
+		t := time.NewTicker(TimerTickInterval)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				e.TimerTick()
+			case <-e.quit:
+				return
+			}
+		}
+	}()
+}
+
+func (e *Engine) Stop() {
+	select {
+	case <-e.quit:
+	default:
+		close(e.quit)
+	}
+}
+
+func (e *Engine) debug(f string, a ...any) { e.Env.Debug(fmt.Sprintf(f, a...)) }
+
+func (e *Engine) changed() {
+	if e.OnChange != nil {
+		go e.OnChange()
+	}
+}
+
+// ---- Page actions ----
+
+// HandleAction takes what the card page reports: start, done, snooze, stop, howto, hover:on/off,
+// welcome-close, welcome-try, focus:<id>, and window-closed (the window was closed by hand).
+func (e *Engine) HandleAction(action string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	switch {
+	case action == "start":
+		e.startSet()
+	case action == "done":
+		e.finish("done")
+	case action == "snooze":
+		e.finish("snoozed")
+	case action == "stop":
+		e.finish("stopped")
+	case action == "howto":
+		e.extendForReading()
+	case action == "hover:on":
+		e.hover(true)
+	case action == "hover:off":
+		e.hover(false)
+	case action == "welcome-close":
+		e.closeWelcome()
+	case action == "window-closed":
+		if e.welcomeShowing {
+			e.closeWelcome()
+		} else {
+			e.finish("closed")
+		}
+	case strings.HasPrefix(action, "focus:"):
+		f := store.Focus(strings.TrimPrefix(action, "focus:"))
+		for _, ok := range store.Focuses {
+			if ok == f {
+				e.Store.ApplyFocus(f)
+				e.debug("focus %s", f)
+			}
+		}
+	case action == "welcome-try": // the intro card turns into a stretch in place
+		if !e.welcomeShowing {
+			return
+		}
+		e.welcomeShowing = false
+		e.cancelDismiss()
+		e.showNow()
+		if e.current == nil {
+			e.Card.Hide("closed") // nothing enabled, just close up
+		}
+	default:
+		e.debug("unknown card action %s", action)
+	}
+}
+
+// ---- Events from the hooks and the tray ----
+
+func (e *Engine) HandleEvent(name string) {
+	e.debug("event %s", name)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	switch name {
+	case "prompt":
+		e.prompt()
+	case "stop":
+		e.stop()
+	case "show":
+		e.showNow()
+	case "intro":
+		e.showWelcome()
+	}
+}
+
+// prompt starts the delay. A pending delay isn't restarted, so back-to-back prompts from several
+// sessions still fire on the first one's schedule.
+func (e *Engine) prompt() {
+	if e.Store.Config().OnTimer() { // the timer runs the show, Claude's hooks are just ignored
+		return
+	}
+	if e.current != nil || e.delayTimer != nil {
+		return
+	}
+	delay := secs(max(0, e.Store.Config().DelaySeconds))
+	var t *time.Timer
+	t = time.AfterFunc(delay, func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if e.delayTimer != t {
+			return // cancelled
+		}
+		e.delayTimer = nil
+		e.delayFired()
+	})
+	e.delayTimer = t
+}
+
+func (e *Engine) cancelDelay() {
+	if e.delayTimer != nil {
+		e.delayTimer.Stop()
+		e.delayTimer = nil
+	}
+}
+
+func (e *Engine) stop() {
+	e.cancelDelay()
+	if e.current != nil && !e.stopped && !e.Store.Config().OnTimer() {
+		e.stopped = true
+		e.Card.SetSubtitle(StoppedSubtitle)
+	}
+}
+
+func (e *Engine) showNow() {
+	if e.current != nil {
+		return
+	}
+	e.cancelDelay()
+	e.show(ManualSubtitle)
+}
+
+func (e *Engine) delayFired() {
+	if e.current != nil {
+		return
+	}
+	if e.welcomeShowing {
+		e.debug("not showing: intro is up")
+		return
+	}
+	if reason := e.blockedReason(time.Now()); reason != "" {
+		e.debug("not showing: %s", reason)
+		return
+	}
+	e.show(WorkingSubtitle)
+}
+
+// ---- Timer mode ----
+
+// RestartTimer restarts the interval, e.g. on switching to timer mode, so the first card is a full interval away.
+func (e *Engine) RestartTimer() {
+	e.mu.Lock()
+	e.timerSince = time.Now()
+	e.mu.Unlock()
+	e.changed()
+}
+
+// TimerDue is when the next timer card is due (holds aside), or the zero time outside timer mode.
+func (e *Engine) TimerDue() time.Time {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.timerDue()
+}
+
+func (e *Engine) timerDue() time.Time {
+	c := e.Store.Config()
+	if !c.OnTimer() {
+		return time.Time{}
+	}
+	fromStart := e.timerSince.Add(secs(c.CooldownMinutes * 60))
+	if n := e.Store.State().NextAllowed; n != nil && n.After(fromStart) {
+		return *n
+	}
+	return fromStart
+}
+
+func (e *Engine) idle() float64 {
+	if e.Env.IdleSeconds == nil {
+		return 0
+	}
+	return e.Env.IdleSeconds()
+}
+
+func (e *Engine) TimerTick() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	due := e.timerDue()
+	if due.IsZero() {
+		return
+	}
+	idle := e.idle()
+	if idle >= IdleBreakSeconds {
+		if time.Since(e.timerSince) > time.Second {
+			e.debug("away %ds, timer restarts when you're back", int(idle))
+		}
+		e.timerSince = time.Now()
+		return
+	}
+	if time.Now().Before(due) || e.current != nil || e.welcomeShowing || e.delayTimer != nil {
+		return
+	}
+	if idle >= IdleSkipSeconds {
+		return
+	}
+	if reason := e.blockedReason(time.Now()); reason != "" {
+		e.debug("timer not showing: %s", reason)
+		return
+	}
+	e.show(TimerSubtitle)
+}
+
+// BlockedReason is why an automatic card can't show right now, or "" if it can.
+func (e *Engine) BlockedReason(now time.Time) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.blockedReason(now)
+}
+
+func (e *Engine) blockedReason(now time.Time) string {
+	c, s := e.Store.Config(), e.Store.State()
+	switch {
+	case s.PausedUntil != nil && s.PausedUntil.After(now):
+		return "paused"
+	case c.QuietHours.Contains(now):
+		return "quiet hours"
+	case s.NextAllowed != nil && s.NextAllowed.After(now):
+		return "cooldown"
+	case c.HoldDuringCalls && e.Env.OnCall != nil && e.Env.OnCall():
+		return "on a call"
+	case len(e.Store.EnabledExercises(c)) == 0:
+		return "no exercises enabled"
+	}
+	return ""
+}
+
+// ---- Card lifecycle ----
+
+func (e *Engine) show(subtitle string) {
+	e.welcomeShowing = false
+	c := e.Store.Config()
+	list := e.Store.EnabledExercises(c)
+	if len(list) == 0 {
+		e.debug("no exercises enabled")
+		return
+	}
+	var idx int
+	now := time.Now().Truncate(time.Second)
+	e.Store.UpdateState(func(s *store.State) {
+		idx = s.RotationIndex % len(list)
+		s.RotationIndex = (idx + 1) % len(list)
+		s.LastShown = &now
+		next := now.Add(secs(c.CooldownMinutes * 60))
+		s.NextAllowed = &next
+	})
+	e.present(list[idx], idx+1, len(list), subtitle)
+}
+
+func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
+	c := e.Store.Config()
+	e.current = &ex
+	e.setSeconds = ex.DurationSeconds
+	e.stopped, e.started, e.hovering = false, false, false
+	steps := ex.Steps
+	if steps == nil {
+		steps = []string{}
+	}
+	payload := map[string]any{
+		"id": ex.ID, "name": ex.Name, "instruction": ex.Instruction, "spec": ex.Spec,
+		"durationSeconds": e.setSeconds, "figure": ex.Figure, "subtitle": subtitle,
+		"index": index, "total": total, "doneToday": e.Store.DoneToday(),
+		"steps": steps, "tip": ex.Tip, "expand": c.ExpandSteps,
+		"snoozeMinutes": c.SnoozeMinutes, "announce": c.Announce,
+	}
+	if svg, ok := e.Store.FigureSVG(ex.Figure, c.Character); ok {
+		payload["figureSVG"] = svg
+	}
+	if svg, ok := e.Store.FigureSVG("figures/wave.svg", c.Character); ok {
+		payload["waveSVG"] = svg
+	}
+	if svg, ok := e.Store.FigureSVG("figures/peek.svg", c.Character); ok {
+		payload["peekSVG"] = svg
+	}
+	e.debug("show %s (%d of %d)", ex.ID, index, total)
+	e.Card.Show(payload, c.Position, c.Inset, "showCard")
+	if c.ExpandSteps {
+		e.armDismiss(ReadingSeconds, "ignored")
+	} else {
+		e.armDismiss(WaitSeconds, "ignored")
+	}
+}
+
+// ---- Intro ----
+
+// ShowWelcome is the one-time "hey, I'm Toni" card. Shown on first launch and from the menu.
+func (e *Engine) ShowWelcome() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.showWelcome()
+}
+
+func (e *Engine) showWelcome() {
+	if e.current != nil {
+		return
+	}
+	yes := true
+	e.Store.UpdateState(func(s *store.State) { s.Onboarded = &yes })
+	c := e.Store.Config()
+	cast := store.CastFrom(c.Character)
+	payload := map[string]any{"character": c.Character, "focus": c.Focus, "name": cast.Name(), "fullName": cast.FullName()}
+	if svg, ok := e.Store.FigureSVG("figures/wave.svg", c.Character); ok {
+		payload["figureSVG"] = svg
+	}
+	e.debug("show intro")
+	e.welcomeShowing = true
+	e.hovering = false
+	e.Card.Show(payload, c.Position, c.Inset, "showWelcome")
+	e.armDismiss(ReadingSeconds, "intro")
+}
+
+func (e *Engine) closeWelcome() {
+	if !e.welcomeShowing {
+		return
+	}
+	e.welcomeShowing = false
+	e.cancelDismiss()
+	e.Card.Hide("closed")
+}
+
+// ---- Auto dismiss ----
+
+// Untouched cards bow out on their own. The pointer resting on the card holds them, like a notification
+// banner, and the clock picks back up (with a few seconds' grace) when it leaves.
+func (e *Engine) armDismiss(seconds float64, outcome string) {
+	e.dismissDeadline = time.Now().Add(secs(seconds))
+	e.dismissOutcome = outcome
+	e.debug("auto dismiss in %ds", int(seconds))
+	e.scheduleDismiss()
+}
+
+func (e *Engine) cancelDismiss() {
+	if e.dismissTimer != nil {
+		e.dismissTimer.Stop()
+		e.dismissTimer = nil
+	}
+	e.dismissDeadline = time.Time{}
+}
+
+func (e *Engine) scheduleDismiss() {
+	if e.dismissTimer != nil {
+		e.dismissTimer.Stop()
+		e.dismissTimer = nil
+	}
+	if e.dismissDeadline.IsZero() {
+		return
+	}
+	if e.hovering && e.dismissOutcome != "done" {
+		e.debug("auto dismiss held, pointer on the card")
+		return
+	}
+	d := max(0, time.Until(e.dismissDeadline))
+	var t *time.Timer
+	t = time.AfterFunc(d, func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if e.dismissTimer != t {
+			return // replaced or cancelled
+		}
+		e.debug("auto dismiss fired")
+		e.dismissDeadline = time.Time{}
+		e.dismissTimer = nil
+		if e.dismissOutcome == "intro" {
+			e.closeWelcome()
+		} else {
+			e.finish(e.dismissOutcome)
+		}
+	})
+	e.dismissTimer = t
+}
+
+func (e *Engine) hover(on bool) {
+	if e.hovering == on {
+		return
+	}
+	e.hovering = on
+	if !on && !e.dismissDeadline.IsZero() && time.Until(e.dismissDeadline) < 6*time.Second {
+		e.dismissDeadline = time.Now().Add(6 * time.Second)
+	}
+	e.scheduleDismiss()
+}
+
+// startSet: Start pressed. The page runs the timer and reports done itself; this only catches a page that never does.
+func (e *Engine) startSet() {
+	if e.current == nil || e.started {
+		return
+	}
+	e.started = true
+	e.debug("set started, %ds", int(e.setSeconds))
+	e.armDismiss(e.setSeconds+SetGraceSeconds, "done")
+}
+
+// extendForReading: opening "How to" means someone is reading, so give them a fresh window before auto dismiss.
+func (e *Engine) extendForReading() {
+	if e.current == nil || e.started {
+		return
+	}
+	e.debug("how to opened")
+	e.armDismiss(ReadingSeconds, "ignored")
+}
+
+func (e *Engine) finish(outcome string) {
+	ex := e.current
+	if ex == nil {
+		return
+	}
+	e.current = nil
+	e.started, e.hovering = false, false
+	e.cancelDismiss()
+	e.Store.Log(ex.ID, outcome)
+	if outcome == "snoozed" {
+		snooze := secs(e.Store.Config().SnoozeMinutes * 60)
+		e.Store.UpdateState(func(s *store.State) {
+			base := time.Now()
+			if s.NextAllowed != nil && s.NextAllowed.After(base) {
+				base = *s.NextAllowed
+			}
+			n := base.Add(snooze).Truncate(time.Second)
+			s.NextAllowed = &n
+		})
+	}
+	e.Card.Hide(outcome)
+	e.changed()
+}
+
+// ---- Pause ----
+
+func (e *Engine) Pause(until *time.Time) {
+	e.mu.Lock()
+	e.Store.UpdateState(func(s *store.State) { s.PausedUntil = until })
+	if until != nil {
+		e.cancelDelay()
+	}
+	e.mu.Unlock()
+	e.changed()
+}
+
+// PausedUntil returns the pause end if one is active.
+func (e *Engine) PausedUntil() *time.Time {
+	if p := e.Store.State().PausedUntil; p != nil && p.After(time.Now()) {
+		return p
+	}
+	return nil
+}

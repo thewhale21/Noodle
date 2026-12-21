@@ -1,0 +1,52 @@
+name: Build Noodle for Windows
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write   # needed to publish a release when you push a tag like v0.3.0
+jobs:
+  build:
+    runs-on: ubuntu-latest   # Go cross-compiles to Windows, no Windows runner needed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test -count=1 ./internal/hooks ./internal/engine ./internal/store ./internal/webui ./internal/update ./internal/settingsapi
+      - name: Build installers
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"; [ "${GITHUB_REF_TYPE}" = tag ] || VERSION="0.0.0-${GITHUB_SHA::7}"
+          # The app checks this repository's releases for updates.
+          LD="-s -w -H windowsgui -X main.version=$VERSION -X noodle/internal/update.Repo=${GITHUB_REPOSITORY}"
+          mkdir -p dist cmd/noodle-setup/payload
+          for ARCH in amd64 arm64; do
+            export GOOS=windows GOARCH=$ARCH CGO_ENABLED=0
+            go build -trimpath -ldflags "$LD" -o dist/noodle-$ARCH.exe ./cmd/noodle
+            cp dist/noodle-$ARCH.exe cmd/noodle-setup/payload/noodle.exe
+            OUT=dist/NoodleSetup-$ARCH.exe; [ $ARCH = amd64 ] && OUT=dist/NoodleSetup.exe
+            go build -trimpath -ldflags "$LD" -o $OUT ./cmd/noodle-setup
+            # The app checks a download against this before it runs an update.
+            (cd dist && sha256sum "$(basename $OUT)" > "$(basename $OUT).sha256")
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NoodleSetup
+          path: |
+            dist/NoodleSetup.exe
+            dist/NoodleSetup.exe.sha256
+            dist/NoodleSetup-arm64.exe
+            dist/NoodleSetup-arm64.exe.sha256
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/NoodleSetup.exe
+            dist/NoodleSetup.exe.sha256
+            dist/NoodleSetup-arm64.exe
+            dist/NoodleSetup-arm64.exe.sha256

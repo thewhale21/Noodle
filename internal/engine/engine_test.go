@@ -1,0 +1,365 @@
+package engine
+
+import (
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"noodle/internal/store"
+)
+
+type fakeCard struct {
+	mu        sync.Mutex
+	shows     []map[string]any
+	functions []string
+	hides     []string
+	subtitles []string
+}
+
+func (f *fakeCard) Show(p map[string]any, pos string, inset float64, fn string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.shows = append(f.shows, p)
+	f.functions = append(f.functions, fn)
+}
+func (f *fakeCard) SetSubtitle(s string) {
+	f.mu.Lock()
+	f.subtitles = append(f.subtitles, s)
+	f.mu.Unlock()
+}
+func (f *fakeCard) Hide(r string) { f.mu.Lock(); f.hides = append(f.hides, r); f.mu.Unlock() }
+func (f *fakeCard) nShows() int   { f.mu.Lock(); defer f.mu.Unlock(); return len(f.shows) }
+func (f *fakeCard) lastHide() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.hides) == 0 {
+		return ""
+	}
+	return f.hides[len(f.hides)-1]
+}
+
+const exJSON = `[
+ {"id":"a","name":"Alpha","instruction":"i","spec":"s","durationSeconds":30,"figure":"figures/a.svg","steps":["one"],"tip":"t"},
+ {"id":"b","name":"Beta","instruction":"i","spec":"s","durationSeconds":20,"figure":"figures/b.svg"},
+ {"id":"c","name":"Gamma","instruction":"i","spec":"s","durationSeconds":10,"figure":"figures/c.svg"}]`
+
+func setup(t *testing.T, cfg func(*store.Config)) (*Engine, *fakeCard, *store.Store) {
+	t.Helper()
+	res := fstest.MapFS{
+		"exercises.json":      {Data: []byte(exJSON)},
+		"figures/a.svg":       {Data: []byte("<svg id=a/>")},
+		"figures/wave.svg":    {Data: []byte("<svg id=wave/>")},
+		"figures/peek.svg":    {Data: []byte("<svg id=peek/>")},
+		"figures/penne/a.svg": {Data: []byte("<svg id=penneA/>")},
+	}
+	st, err := store.New(filepath.Join(t.TempDir(), "home"), res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Update(func(c *store.Config) {
+		c.Mode = "claude" // these tests cover the Claude Code path; timer mode sets its own
+		c.DelaySeconds = 0.05
+		c.CooldownMinutes = 20
+		if cfg != nil {
+			cfg(c)
+		}
+	})
+	fc := &fakeCard{}
+	e := New(st, fc, Env{})
+	return e, fc, st
+}
+
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if cond() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+func TestPromptShowsAfterDelayThenCooldownBlocks(t *testing.T) {
+	e, fc, st := setup(t, nil)
+	e.HandleEvent("prompt")
+	if fc.nShows() != 0 {
+		t.Fatal("card shown before the delay")
+	}
+	waitFor(t, "card", func() bool { return fc.nShows() == 1 })
+	p := fc.shows[0]
+	if p["id"] != "a" || p["subtitle"] != WorkingSubtitle || p["index"] != 1 || p["total"] != 3 {
+		t.Fatalf("payload wrong: %v", p)
+	}
+	if p["figureSVG"] != "<svg id=a/>" || p["waveSVG"] != "<svg id=wave/>" {
+		t.Fatalf("figures missing: %v", p)
+	}
+	if st.State().NextAllowed == nil {
+		t.Fatal("cooldown not set")
+	}
+	e.HandleAction("done")
+	if fc.lastHide() != "done" || st.DoneToday() != 1 {
+		t.Fatalf("done not recorded: hide=%q done=%d", fc.lastHide(), st.DoneToday())
+	}
+	e.HandleEvent("prompt") // inside the cooldown
+	time.Sleep(150 * time.Millisecond)
+	if fc.nShows() != 1 {
+		t.Fatal("cooldown ignored")
+	}
+}
+
+func TestRotationAdvances(t *testing.T) {
+	e, fc, st := setup(t, nil)
+	var ids []string
+	for i := 0; i < 4; i++ {
+		e.HandleEvent("show")
+		ids = append(ids, fc.shows[len(fc.shows)-1]["id"].(string))
+		e.HandleAction("done")
+	}
+	if got := ids; got[0] != "a" || got[1] != "b" || got[2] != "c" || got[3] != "a" {
+		t.Fatalf("rotation %v", got)
+	}
+	_ = st
+}
+
+func TestStopBeforeDelayCancels(t *testing.T) {
+	e, fc, _ := setup(t, func(c *store.Config) { c.DelaySeconds = 0.2 })
+	e.HandleEvent("prompt")
+	e.HandleEvent("stop")
+	time.Sleep(400 * time.Millisecond)
+	if fc.nShows() != 0 {
+		t.Fatal("card appeared after Claude finished")
+	}
+}
+
+func TestStopWhileCardUpChangesSubtitleOnce(t *testing.T) {
+	e, fc, _ := setup(t, nil)
+	e.HandleEvent("show")
+	e.HandleEvent("stop")
+	e.HandleEvent("stop")
+	if len(fc.subtitles) != 1 || fc.subtitles[0] != StoppedSubtitle {
+		t.Fatalf("subtitles %v", fc.subtitles)
+	}
+}
+
+func TestSnoozePushesNextAllowed(t *testing.T) {
+	e, fc, st := setup(t, func(c *store.Config) { c.SnoozeMinutes = 10 })
+	e.HandleEvent("show")
+	before := *st.State().NextAllowed
+	e.HandleAction("snooze")
+	after := *st.State().NextAllowed
+	if d := after.Sub(before); d < 9*time.Minute+59*time.Second || d > 10*time.Minute+2*time.Second {
+		t.Fatalf("snooze moved cooldown by %v", d)
+	}
+	if fc.lastHide() != "snoozed" {
+		t.Fatal(fc.lastHide())
+	}
+}
+
+func TestAutoDismissAndHoverHold(t *testing.T) {
+	old := WaitSeconds
+	WaitSeconds = 0.15
+	defer func() { WaitSeconds = old }()
+	e, fc, _ := setup(t, nil)
+	e.HandleEvent("show")
+	e.HandleAction("hover:on")
+	time.Sleep(350 * time.Millisecond)
+	if fc.lastHide() != "" {
+		t.Fatal("dismissed while the pointer was on the card")
+	}
+	e.HandleAction("hover:off") // gets at least 6 seconds of grace
+	time.Sleep(150 * time.Millisecond)
+	if fc.lastHide() != "" {
+		t.Fatal("no grace after the pointer left")
+	}
+	// Without hover, an untouched card bows out as "ignored".
+	e2, fc2, _ := setup(t, nil)
+	e2.HandleEvent("show")
+	waitFor(t, "auto dismiss", func() bool { return fc2.lastHide() == "ignored" })
+}
+
+func TestStartedSetFinishesItself(t *testing.T) {
+	old, oldG := SetGraceSeconds, SetGraceSeconds
+	SetGraceSeconds = 0
+	defer func() { SetGraceSeconds = old; _ = oldG }()
+	e, fc, st := setup(t, nil)
+	st.Update(func(c *store.Config) { c.EnabledExercises = []string{"c"} }) // 10 s set
+	e.HandleEvent("show")
+	e.HandleAction("start")
+	e.mu.Lock()
+	rem := time.Until(e.dismissDeadline)
+	outcome := e.dismissOutcome
+	e.mu.Unlock()
+	if outcome != "done" || rem < 9*time.Second || rem > 11*time.Second {
+		t.Fatalf("backstop wrong: %s in %v", outcome, rem)
+	}
+	_ = fc
+}
+
+func TestBlockedReasons(t *testing.T) {
+	onCall := false
+	e, fc, st := setup(t, nil)
+	e.Env.OnCall = func() bool { return onCall }
+
+	onCall = true
+	if r := e.BlockedReason(time.Now()); r != "on a call" {
+		t.Fatalf("got %q", r)
+	}
+	st.Update(func(c *store.Config) { c.HoldDuringCalls = false })
+	if r := e.BlockedReason(time.Now()); r != "" {
+		t.Fatalf("calls not ignored when disabled: %q", r)
+	}
+
+	until := time.Now().Add(time.Hour)
+	e.Pause(&until)
+	if r := e.BlockedReason(time.Now()); r != "paused" {
+		t.Fatalf("got %q", r)
+	}
+	e.Pause(nil)
+
+	now := time.Date(2026, 12, 21, 23, 30, 0, 0, time.Local)
+	st.Update(func(c *store.Config) { c.QuietHours.Enabled = true }) // 22:00 to 07:00
+	if r := e.BlockedReason(now); r != "quiet hours" {
+		t.Fatalf("got %q", r)
+	}
+	if r := e.BlockedReason(now.Add(-8 * time.Hour)); r != "" { // 15:30
+		t.Fatalf("afternoon blocked: %q", r)
+	}
+
+	st.Update(func(c *store.Config) { c.QuietHours.Enabled = false; c.EnabledExercises = []string{} })
+	if r := e.BlockedReason(time.Now()); r != "no exercises enabled" {
+		t.Fatalf("got %q", r)
+	}
+	_ = fc
+}
+
+func TestPausedPromptDoesNotShow(t *testing.T) {
+	e, fc, _ := setup(t, nil)
+	until := time.Now().Add(time.Hour)
+	e.Pause(&until)
+	e.HandleEvent("prompt")
+	time.Sleep(200 * time.Millisecond)
+	if fc.nShows() != 0 {
+		t.Fatal("showed while paused")
+	}
+}
+
+func TestTimerMode(t *testing.T) {
+	idle := 0.0
+	e, fc, st := setup(t, func(c *store.Config) { c.Mode = "timer"; c.CooldownMinutes = 0.001 }) // 60 ms
+	e.Env.IdleSeconds = func() float64 { return idle }
+
+	e.HandleEvent("prompt") // the hooks are ignored in timer mode
+	time.Sleep(120 * time.Millisecond)
+	if fc.nShows() != 0 {
+		t.Fatal("hook prompt acted in timer mode")
+	}
+
+	e.TimerTick()
+	if fc.nShows() != 1 || fc.shows[0]["subtitle"] != TimerSubtitle {
+		t.Fatalf("timer card missing: %d", fc.nShows())
+	}
+	e.HandleAction("done")
+
+	// Away from the keyboard past the break threshold restarts the interval instead of showing.
+	st.UpdateState(func(s *store.State) { s.NextAllowed = nil })
+	idle = IdleBreakSeconds + 1
+	time.Sleep(80 * time.Millisecond)
+	e.TimerTick()
+	if fc.nShows() != 1 {
+		t.Fatal("showed while away")
+	}
+	idle = 0
+	e.TimerTick() // interval just restarted, so not due yet
+	if fc.nShows() != 1 {
+		t.Fatal("showed straight after a break")
+	}
+	time.Sleep(80 * time.Millisecond)
+	idle = IdleSkipSeconds + 1 // at the desk but not touching it: holds the card
+	e.TimerTick()
+	if fc.nShows() != 1 {
+		t.Fatal("showed while idle")
+	}
+	idle = 1
+	e.TimerTick()
+	if fc.nShows() != 2 {
+		t.Fatal("timer card didn't come back")
+	}
+}
+
+func TestWelcomeFlow(t *testing.T) {
+	e, fc, st := setup(t, func(c *store.Config) { c.Character = "penne" })
+	e.ShowWelcome()
+	if fc.functions[0] != "showWelcome" || fc.shows[0]["fullName"] != "Patty the Penne" {
+		t.Fatalf("welcome payload: %v %v", fc.functions, fc.shows[0])
+	}
+	if st.State().Onboarded == nil || !*st.State().Onboarded {
+		t.Fatal("onboarded not recorded")
+	}
+	e.HandleAction("focus:hips")
+	if st.Config().Focus != "hips" {
+		t.Fatal("focus not applied")
+	}
+	e.HandleAction("welcome-try") // the intro turns into a stretch
+	if fc.functions[len(fc.functions)-1] != "showCard" {
+		t.Fatal("no stretch after Try")
+	}
+	if got := fc.shows[1]["figureSVG"]; got != "<svg id=penneA/>" {
+		t.Fatalf("character variant not used: %v", got)
+	}
+	e.HandleAction("done")
+	e.ShowWelcome()
+	e.HandleAction("welcome-close")
+	if fc.lastHide() != "closed" {
+		t.Fatal("welcome didn't close")
+	}
+}
+
+func TestWindowClosedByHand(t *testing.T) {
+	e, fc, st := setup(t, nil)
+	e.HandleEvent("show")
+	e.HandleAction("window-closed")
+	if fc.lastHide() != "closed" {
+		t.Fatalf("hide %q", fc.lastHide())
+	}
+	e.HandleEvent("show") // and a new one can come up afterwards
+	if fc.nShows() != 2 {
+		t.Fatal("can't show again after closing by hand")
+	}
+	_ = st
+}
+
+func TestConfigFileEditsApplyAndBrokenFileKeepsLastGood(t *testing.T) {
+	e, _, st := setup(t, func(c *store.Config) { c.Position = "bottom-left" })
+	if st.Config().Position != "bottom-left" {
+		t.Fatal("setup")
+	}
+	os.WriteFile(st.ConfigPath(), []byte(`{"snoozeMinutes": 3}`), 0o644) // partial file: the rest default
+	c := st.Config()
+	if c.SnoozeMinutes != 3 || c.Position != "top-right" || c.DelaySeconds != 15 || !c.HoldDuringCalls {
+		t.Fatalf("defaults not applied: %+v", c)
+	}
+	os.WriteFile(st.ConfigPath(), []byte(`{broken`), 0o644)
+	if got := st.Config().SnoozeMinutes; got != 3 {
+		t.Fatalf("lost last good config: %v", got)
+	}
+	_ = e
+}
+
+func TestDoneTodayCountsOnlyToday(t *testing.T) {
+	_, _, st := setup(t, nil)
+	yesterday := time.Now().Add(-26 * time.Hour).Format(time.RFC3339)
+	f, _ := os.OpenFile(filepath.Join(st.Dir, "log.jsonl"), os.O_CREATE|os.O_WRONLY, 0o644)
+	f.WriteString(`{"ts":"` + yesterday + `","exercise":"a","outcome":"done"}` + "\n")
+	f.Close()
+	st.Log("a", "done")
+	st.Log("b", "ignored")
+	st.Log("c", "done")
+	if n := st.DoneToday(); n != 2 {
+		t.Fatalf("DoneToday = %d", n)
+	}
+}

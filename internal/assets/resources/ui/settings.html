@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{TITLE}}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/ui/theme.css">
+<style>
+  .app { display: grid; grid-template-columns: 208px 1fr; height: 100vh; }
+  .side { background: var(--side); padding: 18px 12px; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 18px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+  .brand .tile { width: 40px; height: 40px; border-radius: 12px; background: var(--tile); }
+  .nav { display: flex; flex-direction: column; gap: 2px; }
+  .nav button { appearance: none; border: 0; background: none; text-align: left; height: 38px; padding: 0 12px; border-radius: 10px; font-weight: 600; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 10px; }
+  .nav button svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .nav button:hover { background: var(--btn); color: var(--fg); }
+  .nav button[aria-current="page"] { background: var(--bg); color: var(--fg); box-shadow: var(--shadow); }
+  .nav button[aria-current="page"] svg { stroke: var(--accent); }
+  .side .foot { margin-top: auto; padding: 0 8px; }
+  main { overflow-y: auto; padding: 26px 30px 40px; }
+  main > header { margin-bottom: 20px; }
+  main > header p { margin-top: 4px; }
+  section.pane { display: block; animation: rise .22s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .sect { margin: 26px 0 10px; }
+  .sect:first-child { margin-top: 0; }
+  .sect h3 { margin-bottom: 4px; }
+
+  .hero { display: flex; gap: 20px; align-items: center; padding: 20px; }
+  .hero .tile { width: 112px; height: 112px; flex: none; }
+  .hero .big { font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .hero .actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .pills { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .pill { font-size: 12px; font-weight: 650; padding: 2px 10px; border-radius: 999px; background: var(--btn); color: var(--muted); }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); }
+
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .pick { appearance: none; border: 2px solid transparent; background: var(--bg); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 12px; text-align: center; cursor: pointer; transition: border-color .12s; }
+  .pick:hover { border-color: var(--line-strong); }
+  .pick[aria-checked="true"] { border-color: var(--bar); background: color-mix(in srgb, var(--track) 55%, var(--bg)); }
+  .pick .t { font-weight: 650; margin-top: 8px; }
+  .pick .d { color: var(--muted); font-size: 12px; line-height: 16px; margin-top: 2px; }
+  .pick .ic { width: 40px; height: 40px; margin: 0 auto; border-radius: 12px; background: var(--tile); display: grid; place-items: center; }
+  .pick .ic svg { width: 22px; height: 22px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .pick .tile { width: 72px; height: 72px; margin: 0 auto; }
+
+  .ex { display: grid; grid-template-columns: 1fr 1fr; }
+  .ex label { display: flex; align-items: center; gap: 10px; padding: 10px 16px; cursor: pointer; border-top: 1px solid var(--line); }
+  .ex label:nth-child(-n+2) { border-top: 0; }
+  .ex label:nth-child(odd) { border-right: 1px solid var(--line); }
+  .ex label:hover { background: var(--tile); }
+  .ex input { appearance: none; width: 18px; height: 18px; border-radius: 6px; border: 2px solid var(--line-strong); display: grid; place-items: center; margin: 0; flex: none; cursor: pointer; }
+  .ex input:checked { background: var(--bar); border-color: var(--bar); }
+  .ex input:checked::after { content: ""; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+  .ex input:disabled { opacity: .5; }
+
+  .corners { position: relative; width: 168px; height: 104px; border-radius: 10px; background: var(--tile); border: 2px solid var(--line-strong); flex: none; }
+  .corners button { position: absolute; width: 40px; height: 28px; border-radius: 7px; border: 2px dashed var(--line-strong); background: transparent; cursor: pointer; padding: 0; }
+  .corners button:hover { border-color: var(--bar); }
+  .corners button[aria-checked="true"] { background: var(--bar); border: 2px solid var(--bar); }
+  .corners .tr { top: 8px; right: 8px; } .corners .tl { top: 8px; left: 8px; }
+  .corners .br { bottom: 8px; right: 8px; } .corners .bl { bottom: 8px; left: 8px; }
+
+  .stat { display: flex; align-items: baseline; gap: 6px; }
+  .times { display: flex; align-items: center; gap: 8px; }
+  .times input[type=time] { width: 112px; }
+  .sub { padding: 0 16px 14px; }
+  .kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; user-select: text; word-break: break-all; }
+  .banner { display: flex; gap: 14px; align-items: center; padding: 14px 16px; margin-bottom: 14px; border: 2px solid var(--bar); background: color-mix(in srgb, var(--track) 55%, var(--bg)); }
+  .banner .ic { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--bar); display: grid; place-items: center; }
+  .banner .ic svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .meter { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; margin-top: 8px; }
+  .meter i { display: block; height: 100%; background: var(--bar); transition: width .2s; }
+  a.link { color: var(--accent); cursor: pointer; font-weight: 600; background: none; border: 0; padding: 0; }
+  a.link:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" aria-label="Settings sections">
+    <div class="brand"><div class="tile" id="brandTile"></div><span>Noodle</span></div>
+    <div class="nav" id="nav" role="tablist" aria-orientation="vertical"></div>
+    <div class="foot small faint" id="ver"></div>
+  </nav>
+  <main id="main"><header id="head"></header><section class="pane" id="pane" role="tabpanel"></section></main>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<div id="modal"></div>
+<script>window.__T = "{{TOKEN}}";</script>
+<script src="/ui/common.js"></script>
+<script>
+const ICONS = {
+  home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>',
+  clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  move: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M12 8v6m-5-4l5 1 5-1M9 21l3-7 3 7"/></svg>',
+  look: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M8.5 14.5q3.5 3 7 0"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+  code: '<svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>',
+  cog: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>',
+  neck: '<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M12 9v5M7 21c0-4 2-7 5-7s5 3 5 7"/></svg>',
+  hips: '<svg viewBox="0 0 24 24"><path d="M6 4h12M8 4c0 6-3 7-3 11M16 4c0 6 3 7 3 11M9 20l1-5M15 20l-1-5"/></svg>',
+  all: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M4 10l8 1 8-1M9 21l3-7 3 7"/></svg>',
+};
+const PANES = [
+  { id: "overview", title: "Overview", icon: "home" },
+  { id: "reminders", title: "Reminders", icon: "clock" },
+  { id: "stretches", title: "Stretches", icon: "move" },
+  { id: "look", title: "Look and feel", icon: "look" },
+  { id: "claude", title: "Claude Code", icon: "code" },
+  { id: "general", title: "General", icon: "cog" },
+];
+const FOCUS = [
+  { id: "neck", title: "Tech neck", d: "Neck, shoulders and upper back", icon: "neck" },
+  { id: "hips", title: "Tight hips", d: "Hips, calves and posture", icon: "hips" },
+  { id: "all", title: "Everything", d: "A bit of every stretch", icon: "all" },
+];
+const INTERVALS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+let S = null, pane = (location.hash.match(/pane=(\w+)/) || [])[1] || "overview";
+if (!PANES.some(p => p.id === pane)) pane = "overview";
+
+const minLabel = m => m >= 60 && m % 60 === 0 ? (m / 60) + (m === 60 ? " hour" : " hours") : m + " min";
+const clock = iso => iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+const castName = id => (S.casts.find(c => c.id === id) || {}).name || "Toni";
+
+async function load() { S = await api("state"); render(); }
+async function save(patch) {
+  try { S = await api("patch", patch); render(); toast("Saved"); }
+  catch (e) { toast(e.message, true); load(); }
+}
+async function act(name, body, msg) {
+  try { const r = await api("action", Object.assign({ name }, body)); S = r.state || S; render(); if (msg) toast(msg); return r; }
+  catch (e) { toast(e.message, true); }
+}
+
+function render() {
+  const keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+  const main = $("#main"), top = main.scrollTop;
+  $("#brandTile").innerHTML = fig(S.config.character, "idle", 34);
+  $("#ver").textContent = "Noodle for Windows " + S.version;
+  $("#nav").innerHTML = PANES.map(p => `<button role="tab" data-pane="${p.id}" ${p.id === pane ? 'aria-current="page" aria-selected="true"' : 'aria-selected="false"'}>${ICONS[p.icon]}${p.title}</button>`).join("");
+  const P = PANES.find(p => p.id === pane), v = VIEWS[pane]();
+  $("#head").innerHTML = `<h1>${P.title}</h1>` + (v.sub ? `<p class="muted">${v.sub}</p>` : "");
+  $("#pane").innerHTML = v.html;
+  document.title = "Noodle Settings";
+  main.scrollTop = top;
+  if (keep) { const el = $(`[data-k="${keep}"]`); if (el) el.focus(); }
+}
+
+const toggle = (k, on, label, hint, extra = "") => `<div class="row"><div class="grow"><div class="label">${label}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>${extra}<button class="switch" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-k="${k}" data-switch="${k}"></button></div>`;
+const chips = (k, vals, cur, fmt) => `<div class="chips" role="radiogroup">${vals.map(v => `<button class="chip" role="radio" aria-checked="${v === cur}" data-k="${k}-${v}" data-set="${k}" data-v="${v}">${fmt(v)}</button>`).join("")}</div>`;
+
+
+const updBanner = () => {
+  const u = S.update;
+  if (u.state === "available" && u.latest) return `<div class="card banner"><div class="ic">${ICONS.up}</div><div class="grow"><div style="font-weight:700">Noodle ${esc(u.latest.version)} is available</div><div class="small muted">You have ${esc(u.current)}. ${u.latest.notes ? "" : "Updating keeps all your settings."}</div></div><button class="btn primary sm" data-upd="install">Update now</button><button class="btn sm" data-upd="skip">Skip this version</button></div>`;
+  if (u.state === "downloading" || u.state === "installing") return updProgress(u);
+  return "";
+};
+const updProgress = u => `<div class="card banner"><div class="ic">${ICONS.up}</div><div class="grow"><div style="font-weight:700">${u.state === "installing" ? "Installing the update…" : "Downloading the update…"}</div><div class="meter"><i style="width:${Math.round((u.state === "installing" ? 1 : u.progress) * 100)}%"></i></div></div></div>`;
+const ago = iso => { if (!iso) return ""; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
+const updRows = () => {
+  const u = S.update;
+  if (!u.enabled) return `<div class="row"><div class="grow"><div class="label">Updates</div><div class="hint">This build wasn't made from a GitHub repository, so it can't look for updates.</div></div></div>`;
+  let line = "Check whether a newer version is on GitHub.", btn = '<button class="btn" data-upd="check">Check for updates</button>';
+  if (u.state === "checking") { line = "Checking…"; btn = '<button class="btn" disabled>Checking…</button>'; }
+  else if (u.state === "current") { line = "You're up to date" + (u.latest ? " (" + esc(u.current) + ")" : "") + (u.checked ? ". Checked " + ago(u.checked) + "." : "."); }
+  else if (u.state === "available" && u.latest) { line = "Noodle " + esc(u.latest.version) + " is available."; btn = '<button class="btn primary" data-upd="install">Update now</button>'; }
+  else if (u.state === "error") { line = '<span style="color:var(--danger)">' + esc(u.error) + "</span>"; btn = '<button class="btn" data-upd="check">Try again</button>'; }
+  else if (u.state === "downloading" || u.state === "installing") { line = "Updating…"; btn = ""; }
+  return `<div class="row"><div class="grow"><div class="label">Noodle ${esc(u.current)}</div><div class="hint">${line}</div></div>${btn}</div>` +
+    toggle("checkUpdates", S.config.checkUpdates, "Look for updates automatically", "Checks GitHub about once a day. Nothing installs without your say-so.");
+};
+
+const VIEWS = {
+  overview() {
+    const c = S.config, now = Date.now();
+    let big, tone = "";
+    if (S.pausedUntil) { big = "Paused until " + clock(S.pausedUntil); tone = "warn"; }
+    else if (S.blocked === "quiet hours") big = "Quiet hours. Back at " + c.quietHours.end;
+    else if (S.blocked === "on a call") big = "Holding cards: you're on a call";
+    else if (S.nextDue) big = "Next stretch around " + clock(S.nextDue);
+    else big = c.mode === "claude" ? "Waiting for Claude Code to get busy" : "Ready when you are";
+    const n = S.doneToday;
+    const f = FOCUS.find(x => x.id === c.focus);
+    const row = (p, label, value) => `<div class="row click" data-go="${p}" tabindex="0" role="link"><div class="grow label">${label}</div><div class="muted">${value}</div><span class="faint">›</span></div>`;
+    return { sub: "Quick controls and a look at how Noodle is set up.", html: `
+      ${updBanner()}
+      <div class="card hero">
+        <div class="tile">${fig(c.character, "wave", 96)}</div>
+        <div class="grow">
+          <div class="big">${esc(big)}</div>
+          <div class="pills"><span class="pill ${n ? "ok" : ""}">${n} ${n === 1 ? "stretch" : "stretches"} today</span>
+            ${S.pausedUntil ? '<span class="pill warn">Paused</span>' : ""}</div>
+          <div class="actions">
+            <button class="btn primary" data-act="show">Show a stretch now</button>
+            ${S.pausedUntil ? '<button class="btn" data-act="resume">Resume</button>' : '<button class="btn" data-act="pause1h">Pause 1 hour</button><button class="btn" data-act="pauseTomorrow">Pause until tomorrow</button>'}
+          </div>
+        </div>
+      </div>
+      <div class="sect"><h3>At a glance</h3></div>
+      <div class="group">
+        ${row("reminders", "Reminders", c.mode === "timer" ? "Every " + minLabel(c.cooldownMinutes) : "While Claude Code works")}
+        ${row("stretches", "Focus", f ? f.title : "Custom mix")}
+        ${row("look", "Stretch buddy", S.casts.find(x => x.id === c.character).fullName)}
+        ${row("claude", "Claude Code", S.connected ? "Connected" : "Not connected")}
+      </div>` };
+  },
+
+  reminders() {
+    const c = S.config, timer = c.mode === "timer";
+    return { sub: "When Noodle should nudge you, and when it should keep quiet.", html: `
+      <div class="opts" role="radiogroup" aria-label="Remind me">
+        <button class="opt" role="radio" aria-checked="${timer}" data-mode="timer" data-k="mode-timer"><span class="dot"></span><span><div class="t">On a timer<span class="badge">Recommended</span></div><div class="d">A stretch pops up every so often while you're at your PC. No other apps involved.</div></span></button>
+        <button class="opt" role="radio" aria-checked="${!timer}" data-mode="claude" data-k="mode-claude"><span class="dot"></span><span><div class="t">While Claude Code works</div><div class="d">A stretch pops up when Claude has been busy for a while, so you stretch while you wait. Needs a link to Claude Code.</div></span></button>
+      </div>
+      ${!timer && !S.connected ? `<div class="card" style="margin-top:12px;padding:14px 16px;display:flex;gap:12px;align-items:center"><div class="grow"><div class="label" style="font-weight:600">Not connected to Claude Code yet</div><div class="hint muted small">Cards won't appear in this mode until you connect.</div></div><button class="btn sm primary" data-go="claude">Connect…</button></div>` : ""}
+      <div class="sect"><h3>Timing</h3></div>
+      <div class="group">
+        <div class="row"><div class="grow"><div class="label">${timer ? "Remind me every" : "At most once every"}</div><div class="hint">${timer ? "Time between stretches while you're active." : "Keeps cards from piling up."}</div></div>
+          <div class="stepper"><button class="btn" aria-label="Less" data-step="-5">−</button><input class="input num" id="cd" data-k="cd" type="number" min="1" max="1440" value="${c.cooldownMinutes}" aria-label="Minutes"><button class="btn" aria-label="More" data-step="5">+</button><span class="muted">min</span></div></div>
+        <div class="sub">${chips("cooldownMinutes", INTERVALS, c.cooldownMinutes, minLabel)}</div>
+        ${timer ? "" : `<div class="row"><div class="grow"><div class="label">Show a card after</div><div class="hint">How long Claude must be working first.</div></div>${chips("delaySeconds", [10, 15, 30, 60], c.delaySeconds, v => v + " sec")}</div>`}
+        <div class="row"><div class="grow"><div class="label">Snooze for</div><div class="hint">What the Snooze button on a card does.</div></div>${chips("snoozeMinutes", [5, 10, 15, 30], c.snoozeMinutes, minLabel)}</div>
+      </div>
+      <div class="sect"><h3>Keep out of the way</h3></div>
+      <div class="group">
+        ${toggle("holdDuringCalls", c.holdDuringCalls, "Hold during calls", "No cards while your microphone or camera is in use.")}
+        ${toggle("quiet", c.quietHours.enabled, "Quiet hours", "No cards between these times.", c.quietHours.enabled ? `<div class="times"><input class="input num" type="time" data-k="qs" id="qs" value="${esc(c.quietHours.start)}" aria-label="Quiet from"><span class="muted">to</span><input class="input num" type="time" data-k="qe" id="qe" value="${esc(c.quietHours.end)}" aria-label="Quiet until"></div>` : "")}
+      </div>` };
+  },
+
+  stretches() {
+    const c = S.config, on = new Set(c.enabledExercises || S.exercises.map(e => e.id));
+    return { sub: "What you'd like to loosen up. Pick a focus, or choose the exercises yourself.", html: `
+      <div class="grid3" role="radiogroup" aria-label="Focus">
+        ${FOCUS.map(f => `<button class="pick" role="radio" aria-checked="${c.focus === f.id}" data-focus="${f.id}" data-k="focus-${f.id}"><div class="ic">${ICONS[f.icon]}</div><div class="t">${f.title}</div><div class="d">${f.d}</div></button>`).join("")}
+      </div>
+      <div class="sect" style="display:flex;align-items:baseline;justify-content:space-between"><h3>Exercises</h3><span class="small muted">${on.size} of ${S.exercises.length} on${c.focus === "custom" ? " · your own mix" : ""}</span></div>
+      <div class="group ex">${S.exercises.map(e => `<label><input type="checkbox" data-ex="${esc(e.id)}" data-k="ex-${esc(e.id)}" ${on.has(e.id) ? "checked" : ""} ${on.has(e.id) && on.size === 1 ? "disabled" : ""}><span>${esc(e.name)}</span></label>`).join("")}</div>
+      <p class="small faint" style="margin-top:10px">At least one exercise stays on.</p>` };
+  },
+
+  look() {
+    const c = S.config;
+    const corner = (id, cls, label) => `<button class="${cls}" role="radio" aria-checked="${c.position === id}" aria-label="${label}" data-corner="${id}" data-k="corner-${id}"></button>`;
+    return { sub: "Who shows up, and where.", html: `
+      <div class="grid5" role="radiogroup" aria-label="Stretch buddy">
+        ${S.casts.map(k => `<button class="pick" role="radio" aria-checked="${c.character === k.id}" data-char="${k.id}" data-k="char-${k.id}"><div class="tile">${fig(k.id, "idle", 60)}</div><div class="t">${esc(k.name)}</div></button>`).join("")}
+      </div>
+      <div class="sect"><h3>Where cards appear</h3></div>
+      <div class="group"><div class="row"><div class="grow"><div class="label">Screen corner</div><div class="hint">Cards slide in here and stay out of your way.</div></div>
+        <div class="corners" role="radiogroup" aria-label="Corner">${corner("top-left", "tl", "Top left")}${corner("top-right", "tr", "Top right")}${corner("bottom-left", "bl", "Bottom left")}${corner("bottom-right", "br", "Bottom right")}</div></div></div>
+      <div class="sect"><h3>Cards</h3></div>
+      <div class="group">
+        ${toggle("expandSteps", c.expandSteps, "Always show the steps", "Opens “How to” on every card so you can read the instructions straight away.")}
+        ${toggle("announce", c.announce, "Say “It's time to stretch!” first", "A little wave from " + esc(castName(c.character)) + " before each exercise.")}
+      </div>
+      <div style="margin-top:16px"><button class="btn" data-act="show">Try it now</button></div>` };
+  },
+
+  claude() {
+    const ok = S.connected;
+    return { sub: "Optional. Noodle works fine on its own timer.", html: `
+      <div class="card" style="padding:20px">
+        <div style="display:flex;align-items:center;gap:12px"><h2 class="grow">Link with Claude Code</h2><span class="pill ${ok ? "ok" : ""}">${ok ? "Connected" : "Not connected"}</span></div>
+        <p class="muted" style="margin-top:8px">Linking adds two small hooks to Claude Code's settings file. They tell Noodle when Claude starts and stops working, so cards can wait until you're actually waiting on Claude.</p>
+        <p class="small faint" style="margin-top:10px">Settings file: <span style="user-select:text">${esc(S.hookPath)}</span><br>You'll see the exact change first, and your current file is backed up before anything is written.</p>
+        <div style="margin-top:16px;display:flex;gap:8px">${ok ? '<button class="btn danger" data-hooks="disconnect">Disconnect…</button>' : '<button class="btn primary" data-hooks="connect">Connect…</button>'}</div>
+      </div>
+      ${ok && S.config.mode === "timer" ? `<div class="card" style="padding:14px 16px;margin-top:12px;display:flex;gap:12px;align-items:center"><div class="grow muted">You're connected, but reminders are on a timer, so the link isn't used.</div><button class="btn sm" data-mode="claude">Remind me while Claude works</button></div>` : ""}` };
+  },
+
+  general() {
+    return { sub: "Startup, updates, files and about.", html: `
+      <div class="sect"><h3>Updates</h3></div>
+      <div class="group">${updRows()}</div>
+      <div class="sect"><h3>Startup and files</h3></div>
+      <div class="group">
+        ${toggle("login", S.loginOn, "Open Noodle when I sign in to Windows", "So the reminders are there when your day starts.")}
+        <div class="row click" data-act="folder" tabindex="0" role="button"><div class="grow"><div class="label">Open the Noodle data folder</div><div class="hint">Settings, stretch log and activity log live here.</div></div><span class="faint">↗</span></div>
+        <div class="row click" data-act="logfile" tabindex="0" role="button"><div class="grow"><div class="label">Open the activity log</div><div class="hint">Useful if something isn't working. Send this when asking for help.</div></div><span class="faint">↗</span></div>
+        <div class="row click" data-act="configfile" tabindex="0" role="button"><div class="grow"><div class="label">Edit settings as a file</div><div class="hint">For advanced tweaks. This window picks up changes next time you open it.</div></div><span class="faint">↗</span></div>
+      </div>
+      <div class="sect"><h3>About</h3></div>
+      <div class="card" style="padding:16px 18px"><dl class="kv" style="margin:0">
+        <dt>Version</dt><dd>Noodle for Windows ${esc(S.version)}</dd>
+        <dt>Data folder</dt><dd>${esc(S.dataDir)}</dd>
+        <dt>Uninstall</dt><dd>Windows Settings › Apps › Installed apps › Noodle</dd></dl></div>
+      <div style="margin-top:16px"><button class="btn quiet" data-act="intro">Say hi to ${esc(castName(S.config.character))} again</button></div>` };
+  },
+};
+
+// ---- Updates ----
+let updTimer = null;
+function watchUpdate() {
+  clearInterval(updTimer);
+  updTimer = setInterval(async () => {
+    try {
+      const u = await api("updateStatus"); const was = S.update.state; S.update = u; render();
+      if (!["checking", "downloading", "installing"].includes(u.state)) { clearInterval(updTimer); if (was === "checking" && u.state === "available") toast("Noodle " + u.latest.version + " is available"); }
+      if (u.state === "installing") { document.title = "Noodle Settings"; }
+    } catch (e) { /* the app is restarting into the new version; this window goes with it */ }
+  }, 500);
+}
+async function updAction(what) {
+  try {
+    if (what === "check") { S.update = await api("updateCheck"); render(); watchUpdate(); }
+    else if (what === "install") { S.update = await api("updateInstall"); render(); watchUpdate(); }
+    else if (what === "skip") { S.update = await api("updateSkip"); render(); toast("Okay, I'll stay quiet about " + (S.update.skipped || "that version")); }
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---- Claude Code link, with the exact change shown first ----
+async function hooksFlow(connect) {
+  let plan;
+  try { plan = await api("hookplan", { connect }); } catch (e) { return toast(e.message, true); }
+  if (!plan.changed) { toast(connect ? "Already connected" : "Nothing to remove"); return load(); }
+  const m = $("#modal");
+  const close = () => { m.innerHTML = ""; };
+  m.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+    <div class="mh"><h2 id="mt">${connect ? "Connect to Claude Code" : "Disconnect from Claude Code"}</h2><p class="muted" style="margin-top:4px">This is the change to <b>${esc(plan.path)}</b>. Nothing else in the file is touched.</p></div>
+    <div class="mb"><pre class="diff">${diffHTML(plan.diff)}</pre>
+      ${connect && S.config.mode === "timer" ? `<label class="row" style="padding:12px 0 4px;cursor:pointer"><input type="checkbox" id="swm" checked style="width:18px;height:18px;accent-color:var(--bar)"><span>Also remind me while Claude Code works</span></label>` : ""}
+      <p class="small faint" style="margin-top:8px">Your current file is backed up first.</p></div>
+    <div class="mf"><button class="btn" id="mc">Cancel</button><button class="btn primary" id="mo">${connect ? "Write change" : "Remove hooks"}</button></div></div></div>`;
+  $("#mo").focus();
+  $("#mc").onclick = close;
+  m.onkeydown = e => { if (e.key === "Escape") close(); };
+  $("#mo").onclick = async () => {
+    try {
+      const r = await api("hookapply", { connect, switchMode: !!($("#swm") && $("#swm").checked) });
+      close();
+      if (r.stale) { toast("The file changed. Here is the new change.", true); return hooksFlow(connect); }
+      S = r.state; render();
+      toast(connect ? "Connected. Restart open Claude Code sessions to pick it up" : "Disconnected");
+    } catch (e) { close(); toast(e.message, true); }
+  };
+}
+
+// ---- Events ----
+document.addEventListener("click", e => {
+  const t = e.target.closest("button, [data-go], [data-act]");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.pane) { pane = d.pane; location.hash = "pane=" + pane; render(); $("#main").scrollTop = 0; }
+  else if (d.go) { pane = d.go; location.hash = "pane=" + pane; render(); $("#main").scrollTop = 0; }
+  else if (d.act) act(d.act);
+  else if (d.upd) updAction(d.upd);
+  else if (d.mode) save({ mode: d.mode });
+  else if (d.set) save({ [d.set]: Number(d.v) });
+  else if (d.switch) {
+    const on = t.getAttribute("aria-checked") !== "true";
+    if (d.switch === "checkUpdates") save({ checkUpdates: on });
+    else if (d.switch === "quiet") save({ quietHours: { enabled: on } });
+    else if (d.switch === "login") act("login", { on }, on ? "Noodle will open at sign-in" : "Noodle won't open at sign-in");
+    else save({ [d.switch]: on });
+  }
+  else if (d.focus) save({ focus: d.focus });
+  else if (d.char) save({ character: d.char });
+  else if (d.corner) save({ position: d.corner });
+  else if (d.hooks) hooksFlow(d.hooks === "connect");
+  else if (d.step) { const el = $("#cd"); const v = Math.max(1, Math.min(1440, Number(el.value || 0) + Number(d.step))); save({ cooldownMinutes: v }); }
+});
+document.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-go],[data-act]:not(button)")) { e.preventDefault(); e.target.click(); }
+});
+document.addEventListener("change", e => {
+  const t = e.target, d = t.dataset;
+  if (d.ex) {
+    const on = new Set(S.config.enabledExercises || S.exercises.map(x => x.id));
+    t.checked ? on.add(d.ex) : on.delete(d.ex);
+    save({ enabledExercises: [...on] });
+  } else if (t.id === "cd") save({ cooldownMinutes: Number(t.value) });
+  else if (t.id === "qs") save({ quietHours: { start: t.value } });
+  else if (t.id === "qe") save({ quietHours: { end: t.value } });
+});
+// The window stays open for a while: keep the "next stretch" and counts fresh.
+setInterval(() => { if (!document.hidden && !$("#modal").innerHTML && !(document.activeElement && document.activeElement.tagName === "INPUT")) load().catch(() => {}); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load().catch(() => {}); });
+load().then(() => { if (["checking","downloading","installing"].includes(S.update.state)) watchUpdate(); }).catch(e => { document.body.innerHTML = `<p style="padding:30px">${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>
