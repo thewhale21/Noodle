@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Queue cards asked for while another is up
+
 ## 0.4.2
 
 - Never open two settings windows: clear a stray one first
