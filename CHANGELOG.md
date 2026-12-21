@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- Never open two settings windows: clear a stray one first
+
 ## 0.4.1
 
 - Close the settings window when Noodle quits for an update
