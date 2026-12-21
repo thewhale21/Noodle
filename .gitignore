@@ -1,0 +1,4 @@
+dist/
+Claude outputs/
+*.exe~
+cmd/noodle-setup/payload/
