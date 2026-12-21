@@ -720,6 +720,7 @@
 
   // ---- Exercise card ----
   const CHECK = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--ok)"/><path class="tick" d="M5.2 9.3 L7.8 11.8 L12.8 6.6" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="11" stroke-dashoffset="11"/></svg>';
+  const TROPHY = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--accent)"/><path d="M5.8 4.6 H12.2 V7.2 A3.2 3.2 0 0 1 5.8 7.2 Z M5.8 5.6 H4.2 Q4.2 8 6 8.2 M12.2 5.6 H13.8 Q13.8 8 12 8.2 M9 10.4 V12.2 M6.8 13 H11.2" fill="none" stroke="var(--bg)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CLOCK = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--tile)"/><path d="M9 5.2 V9.2 L11.6 10.8" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   function setFigure(p) {
@@ -744,7 +745,7 @@
     celebrating = waving = null;
     nudged = interacted = hovering = false;
     ex = { state: "ready", kind: p.kind || "", tag: p.tag || "", duration: p.durationSeconds || 0, doneToday: p.doneToday || 0,
-           snooze: p.snoozeMinutes || 10, bye: p.byeText || "", howLabel: p.howLabel || "How to", wave: p.waveSVG || "", peek: false, nudgeAfter: p.nudgeAfter };
+           snooze: p.snoozeMinutes || 10, unlock: p.unlock || "", bye: p.byeText || "", howLabel: p.howLabel || "How to", wave: p.waveSVG || "", peek: false, nudgeAfter: p.nudgeAfter };
     card.classList.remove("stopped", "welcome", "setup-open", "pick-open", "running", "finished", "open");
     $("name").textContent = p.name || "";
     $("instruction").textContent = p.instruction || "";
@@ -857,7 +858,10 @@
     anim(bar, [{ transform: now(bar, "transform") }, { transform: "scaleX(1)" }], M.morph, { key: "fill" });
     anim(progress, [{ opacity: now(progress, "opacity") }, { opacity: 1 }], M.fade, { key: "o" });
     const n = ex.doneToday + 1;
-    if (ex.kind === "update") {
+    if (ex.unlock) {
+      showNote(TROPHY, "Achievement unlocked: " + ex.unlock);
+      rollMeta(ex.kind ? `${ex.tag} · ${n} today` : `${n} today`);
+    } else if (ex.kind === "update") {
       showNote(CHECK, "Updating. Back in a few seconds.");
     } else if (ex.kind) {
       const first = n === 1;
@@ -868,7 +872,7 @@
       rollMeta(`${n} today`);
     }
     hop();
-    await wait(1250);
+    await wait(ex.unlock ? 2600 : 1250);
   }
 
   async function sayBye() {

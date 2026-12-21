@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"noodle/internal/achievements"
 	"path/filepath"
 	"time"
 
@@ -93,6 +94,9 @@ func (a *API) State() map[string]any {
 		"hookPath": hooks.Tilde(a.Hooks.Path), "loginOn": a.Sys.Login(),
 		"version": a.Version, "dataDir": a.DataDir,
 	}
+	stats := achievements.Compute(a.Store.DoneEvents(), a.now(), len(a.Store.Exercises))
+	st["achievements"] = achievements.Statuses(stats, a.Store.State().Achievements)
+	st["streak"], st["bestStreak"], st["totalStretches"] = stats.Streak, stats.BestStreak, stats.Stretches
 	if a.Updates != nil {
 		st["update"] = a.Updates.Status()
 	} else {

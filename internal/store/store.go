@@ -228,6 +228,9 @@ type State struct {
 
 	SkippedVersion  string     `json:"skippedVersion,omitempty"`  // the update the user chose to ignore
 	LastUpdateCheck *time.Time `json:"lastUpdateCheck,omitempty"` // last time GitHub was asked
+
+	Achievements       map[string]time.Time `json:"achievements,omitempty"`       // unlocked achievement id -> when
+	AchievementsSeeded bool                 `json:"achievementsSeeded,omitempty"` // history was credited silently once
 }
 
 type Store struct {
@@ -384,6 +387,39 @@ func (s *Store) Log(exercise, outcome string) {
 	defer f.Close()
 	_, _ = f.WriteString(line)
 	s.Debug("log " + exercise + " " + outcome)
+}
+
+// DoneEvent is one finished stretch, drink or posture check from the log.
+type DoneEvent struct {
+	T        time.Time
+	Exercise string
+}
+
+// DoneEvents lists everything marked done, oldest first.
+func (s *Store) DoneEvents() []DoneEvent {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, err := os.Open(s.logPath())
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	var out []DoneEvent
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		var l struct {
+			TS       string `json:"ts"`
+			Exercise string `json:"exercise"`
+			Outcome  string `json:"outcome"`
+		}
+		if json.Unmarshal(sc.Bytes(), &l) != nil || l.Outcome != "done" {
+			continue
+		}
+		if t, err := time.Parse(time.RFC3339, l.TS); err == nil {
+			out = append(out, DoneEvent{t, l.Exercise})
+		}
+	}
+	return out
 }
 
 // DoneToday is how many stretches were finished today. Drinks and posture checks have their own counts.

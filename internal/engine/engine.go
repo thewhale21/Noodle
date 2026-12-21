@@ -79,9 +79,11 @@ func New(st *store.Store, card Card, env Env) *Engine {
 		env.Debug = func(string) {}
 	}
 	now := time.Now()
-	return &Engine{Store: st, Card: card, Env: env, timerSince: now, quit: make(chan struct{}),
+	e := &Engine{Store: st, Card: card, Env: env, timerSince: now, quit: make(chan struct{}),
 		nudgeSince: map[string]time.Time{store.NudgeDrink: now, store.NudgePosture: now},
 		nudgeCount: map[string]int{}}
+	e.seedAchievements()
+	return e
 }
 
 // Start runs the timer-mode ticker.
@@ -448,6 +450,12 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 		payload["doneToday"], payload["announce"] = e.Store.CountToday(ex.ID), false
 		payload["expand"] = c.ExpandSteps && len(steps) > 0
 	}
+	if ex.ID != UpdateID {
+		extra := store.DoneEvent{T: time.Now(), Exercise: ex.ID}
+		if text := unlockText(e.newlyEarned(&extra)); text != "" {
+			payload["unlock"] = text
+		}
+	}
 	e.lastCard = time.Now()
 	if svg, ok := e.Store.FigureSVG(ex.Figure, c.Character); ok {
 		payload["figureSVG"] = svg
@@ -596,6 +604,9 @@ func (e *Engine) finish(outcome string) {
 	e.cancelDismiss()
 	if ex.ID != UpdateID {
 		e.Store.Log(ex.ID, outcome)
+		if outcome == "done" {
+			e.recordAchievements()
+		}
 	}
 	e.lastCard = time.Now()
 	if ex.ID == UpdateID {

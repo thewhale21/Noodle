@@ -1,0 +1,181 @@
+// Package achievements turns the stretch log into badges. Everything is worked out from the log, so nothing
+// is stored except which badges were already shown (State.Achievements).
+package achievements
+
+import (
+	"sort"
+	"time"
+
+	"noodle/internal/store"
+)
+
+// Stats is what the badges are judged on.
+type Stats struct {
+	Stretches, Drinks, Postures int
+	Distinct, TotalExercises    int
+	Days, Streak, BestStreak    int
+	MaxDay, Areas               int
+	EarlyBird, Lunch, NightOwl  bool
+	ComeBack                    bool
+}
+
+// Def is one badge. It is earned when Value reaches the goal.
+type Def struct {
+	ID, Title, Desc, Icon string
+	Goal                  func(Stats) int
+	Value                 func(Stats) int
+}
+
+func fixed(n int) func(Stats) int { return func(Stats) int { return n } }
+func flag(b func(Stats) bool) func(Stats) int {
+	return func(s Stats) int {
+		if b(s) {
+			return 1
+		}
+		return 0
+	}
+}
+
+// Defs is the full list, in the order they are shown.
+var Defs = []Def{
+	{"first", "First stretch", "Finish your first stretch.", "star", fixed(1), func(s Stats) int { return s.Stretches }},
+	{"s10", "Getting loose", "Finish 10 stretches.", "star", fixed(10), func(s Stats) int { return s.Stretches }},
+	{"s25", "Warmed up", "Finish 25 stretches.", "star", fixed(25), func(s Stats) int { return s.Stretches }},
+	{"s50", "Half a hundred", "Finish 50 stretches.", "trophy", fixed(50), func(s Stats) int { return s.Stretches }},
+	{"s100", "Centurion", "Finish 100 stretches.", "trophy", fixed(100), func(s Stats) int { return s.Stretches }},
+	{"s250", "Stretch veteran", "Finish 250 stretches.", "trophy", fixed(250), func(s Stats) int { return s.Stretches }},
+	{"s500", "Noodle master", "Finish 500 stretches.", "trophy", fixed(500), func(s Stats) int { return s.Stretches }},
+
+	{"streak3", "On a roll", "Stretch 3 days in a row.", "flame", fixed(3), func(s Stats) int { return s.BestStreak }},
+	{"streak7", "Week warrior", "Stretch 7 days in a row.", "flame", fixed(7), func(s Stats) int { return s.BestStreak }},
+	{"streak14", "Fortnight flexer", "Stretch 14 days in a row.", "flame", fixed(14), func(s Stats) int { return s.BestStreak }},
+	{"streak30", "Unbreakable", "Stretch 30 days in a row.", "flame", fixed(30), func(s Stats) int { return s.BestStreak }},
+
+	{"day5", "High five", "Finish 5 stretches in one day.", "spark", fixed(5), func(s Stats) int { return s.MaxDay }},
+	{"day10", "Stretch marathon", "Finish 10 stretches in one day.", "spark", fixed(10), func(s Stats) int { return s.MaxDay }},
+
+	{"var10", "Trying things", "Try 10 different exercises.", "compass", fixed(10), func(s Stats) int { return s.Distinct }},
+	{"var25", "Well rounded", "Try 25 different exercises.", "compass", fixed(25), func(s Stats) int { return s.Distinct }},
+	{"varall", "Completionist", "Try every exercise at least once.", "compass",
+		func(s Stats) int { return max(s.TotalExercises, 1) }, func(s Stats) int { return s.Distinct }},
+	{"areas", "Head to toe", "Stretch every area: neck, shoulders, back, wrists, eyes, hips and legs.", "body",
+		fixed(len(areaFocuses)), func(s Stats) int { return s.Areas }},
+
+	{"drink10", "Hydrated", "Mark 10 drinks.", "drop", fixed(10), func(s Stats) int { return s.Drinks }},
+	{"drink50", "Water fountain", "Mark 50 drinks.", "drop", fixed(50), func(s Stats) int { return s.Drinks }},
+	{"post10", "Sitting tall", "Finish 10 posture checks.", "chair", fixed(10), func(s Stats) int { return s.Postures }},
+	{"post50", "Posture pro", "Finish 50 posture checks.", "chair", fixed(50), func(s Stats) int { return s.Postures }},
+
+	{"early", "Early bird", "Finish a stretch before 8 in the morning.", "sun", fixed(1), flag(func(s Stats) bool { return s.EarlyBird })},
+	{"lunch", "Lunch break", "Finish a stretch between 12 and 2.", "clock", fixed(1), flag(func(s Stats) bool { return s.Lunch })},
+	{"night", "Night owl", "Finish a stretch after 9 in the evening.", "moon", fixed(1), flag(func(s Stats) bool { return s.NightOwl })},
+	{"back", "Welcome back", "Stretch again after a week away.", "door", fixed(1), flag(func(s Stats) bool { return s.ComeBack })},
+}
+
+var areaFocuses = []store.Focus{store.FocusNeck, store.FocusShoulders, store.FocusBack, store.FocusWrists, store.FocusEyes, store.FocusHips, store.FocusLegs}
+
+func day(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 12, 0, 0, 0, t.Location())
+}
+
+// Compute works the stats out from finished events (oldest first). totalExercises is how many exercises exist.
+func Compute(ev []store.DoneEvent, now time.Time, totalExercises int) Stats {
+	st := Stats{TotalExercises: totalExercises}
+	loc := now.Location()
+	areaOf := map[string][]store.Focus{}
+	for _, f := range areaFocuses {
+		for id := range f.IDs() {
+			areaOf[id] = append(areaOf[id], f)
+		}
+	}
+	distinct, areas := map[string]bool{}, map[store.Focus]bool{}
+	perDay := map[time.Time]int{}
+	var last time.Time
+	for _, e := range ev {
+		t := e.T.In(loc)
+		switch e.Exercise {
+		case store.NudgeDrink:
+			st.Drinks++
+			continue
+		case store.NudgePosture:
+			st.Postures++
+			continue
+		}
+		st.Stretches++
+		distinct[e.Exercise] = true
+		for _, f := range areaOf[e.Exercise] {
+			areas[f] = true
+		}
+		perDay[day(t)]++
+		if h := t.Hour(); h < 8 {
+			st.EarlyBird = true
+		} else if h >= 12 && h < 14 {
+			st.Lunch = true
+		} else if h >= 21 {
+			st.NightOwl = true
+		}
+		if !last.IsZero() && t.Sub(last) >= 7*24*time.Hour {
+			st.ComeBack = true
+		}
+		last = t
+	}
+	st.Distinct, st.Areas, st.Days = len(distinct), len(areas), len(perDay)
+	var days []time.Time
+	for d, n := range perDay {
+		days = append(days, d)
+		st.MaxDay = max(st.MaxDay, n)
+	}
+	sort.Slice(days, func(i, j int) bool { return days[i].Before(days[j]) })
+	run := 0
+	for i, d := range days {
+		if i > 0 && d.Sub(days[i-1]) < 36*time.Hour {
+			run++
+		} else {
+			run = 1
+		}
+		st.BestStreak = max(st.BestStreak, run)
+		if i == len(days)-1 {
+			if day(now).Sub(d) < 36*time.Hour { // alive when the last day was today or yesterday
+				st.Streak = run
+			}
+		}
+	}
+	return st
+}
+
+// Reached lists the badges whose goal the stats meet.
+func Reached(s Stats) []Def {
+	var out []Def
+	for _, d := range Defs {
+		if d.Value(s) >= d.Goal(s) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// Status is one badge as the settings page draws it.
+type Status struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Desc     string `json:"desc"`
+	Icon     string `json:"icon"`
+	Value    int    `json:"value"`
+	Goal     int    `json:"goal"`
+	Unlocked bool   `json:"unlocked"`
+	At       string `json:"at,omitempty"`
+}
+
+// Statuses lists every badge with its progress and when it was earned.
+func Statuses(s Stats, unlocked map[string]time.Time) []Status {
+	out := make([]Status, 0, len(Defs))
+	for _, d := range Defs {
+		st := Status{ID: d.ID, Title: d.Title, Desc: d.Desc, Icon: d.Icon, Value: min(d.Value(s), d.Goal(s)), Goal: d.Goal(s)}
+		if at, ok := unlocked[d.ID]; ok {
+			st.Unlocked, st.At = true, at.Format(time.RFC3339)
+		}
+		out = append(out, st)
+	}
+	return out
+}

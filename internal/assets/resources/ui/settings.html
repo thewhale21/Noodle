@@ -32,6 +32,17 @@
   .hero .big { font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -.01em; }
   .hero .actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
   .pills { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .badge-card { background: var(--bg); box-shadow: var(--shadow); border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; }
+  .badge-card .bi { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--btn); color: var(--faint); }
+  .badge-card .bi svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .badge-card.on .bi { background: var(--bar); color: #fff; }
+  .badge-card .bt { font-weight: 650; font-size: 13px; line-height: 17px; }
+  .badge-card .bd { font-size: 12px; line-height: 16px; color: var(--muted); margin-top: 2px; }
+  .badge-card:not(.on) .bt { color: var(--muted); }
+  .badge-card .bar { height: 5px; border-radius: 3px; background: var(--btn); margin-top: 7px; overflow: hidden; }
+  .badge-card .bar i { display: block; height: 100%; background: var(--bar); border-radius: 3px; }
+  .badge-card .bn { font-size: 11px; color: var(--faint); margin-top: 3px; }
   .pill { font-size: 12px; font-weight: 650; padding: 2px 10px; border-radius: 999px; background: var(--btn); color: var(--muted); }
   .pill.ok { background: var(--ok-bg); color: var(--ok); }
   .pill.warn { background: var(--warn-bg); color: var(--warn); }
@@ -110,6 +121,18 @@ const ICONS = {
   wrists: '<svg viewBox="0 0 24 24"><path d="M7 13V6.5a1.5 1.5 0 013 0V11m0-5.5a1.5 1.5 0 013 0V11m0-3.5a1.5 1.5 0 013 0V15c0 4-2.5 6-5.5 6S7 18 7 15z"/></svg>',
   eyes: '<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   legs: '<svg viewBox="0 0 24 24"><path d="M10 3h4M10 3l-1 9-2 9M14 3l1 9 2 9"/></svg>',
+  a_trophy: '<svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 01-10 0zM7 6H4q0 4 3 4.5M17 6h3q0 4-3 4.5M12 14v4M8.5 20h7"/></svg>',
+  a_star: '<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>',
+  a_flame: '<svg viewBox="0 0 24 24"><path d="M12 3c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-3.5 2-4.5.3 1.5 1 2.2 1.8 2.5C10.5 8.5 11 5.5 12 3z"/></svg>',
+  a_spark: '<svg viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/></svg>',
+  a_compass: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>',
+  a_body: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M4 10l8 1 8-1M9 21l3-7 3 7"/></svg>',
+  a_drop: '<svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/></svg>',
+  a_chair: '<svg viewBox="0 0 24 24"><path d="M8 3v9h9M8 12v9M17 12v9M6 12h12"/></svg>',
+  a_sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>',
+  a_clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  a_moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg>',
+  a_door: '<svg viewBox="0 0 24 24"><path d="M6 21V4h9v17M4 21h16M12 12h.01"/></svg>',
   all: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M4 10l8 1 8-1M9 21l3-7 3 7"/></svg>',
 };
 const PANES = [
@@ -118,6 +141,7 @@ const PANES = [
   { id: "stretches", title: "Stretches", icon: "move" },
   { id: "drink", title: "Drink", icon: "drink" },
   { id: "posture", title: "Posture", icon: "posture" },
+  { id: "achievements", title: "Achievements", icon: "a_trophy" },
   { id: "look", title: "Look and feel", icon: "look" },
   { id: "claude", title: "Claude Code", icon: "code" },
   { id: "general", title: "General", icon: "cog" },
@@ -252,6 +276,7 @@ const VIEWS = {
           <div class="pills"><span class="pill ${n ? "ok" : ""}">${n} ${n === 1 ? "stretch" : "stretches"} today</span>
             ${c.drink.enabled || S.drinksToday ? `<span class="pill ${S.drinksToday ? "ok" : ""}">${S.drinksToday} ${S.drinksToday === 1 ? "drink" : "drinks"} today</span>` : ""}
             ${c.posture.enabled || S.posturesToday ? `<span class="pill ${S.posturesToday ? "ok" : ""}">${S.posturesToday} posture ${S.posturesToday === 1 ? "check" : "checks"} today</span>` : ""}
+            ${S.streak >= 2 ? `<span class="pill ok">${S.streak} day streak</span>` : ""}
             ${S.pausedUntil ? '<span class="pill warn">Paused</span>' : ""}</div>
           <div class="actions">
             <button class="btn primary" data-act="show">Show a stretch now</button>
@@ -265,9 +290,29 @@ const VIEWS = {
         ${row("stretches", "Focus", f ? f.title : "Custom mix")}
         ${row("drink", "Drink reminders", nudgeRow("drink"))}
         ${row("posture", "Posture checks", nudgeRow("posture"))}
+        ${row("achievements", "Achievements", (S.achievements || []).filter(a => a.unlocked).length + " of " + (S.achievements || []).length)}
         ${row("look", "Stretch buddy", S.casts.find(x => x.id === c.character).fullName)}
         ${row("claude", "Claude Code", S.connected ? "Connected" : "Not connected")}
       </div>` };
+  },
+
+  achievements() {
+    const A = S.achievements || [], got = A.filter(a => a.unlocked).length;
+    const d = at => new Date(at).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+    const card = a => `<div class="badge-card ${a.unlocked ? "on" : ""}"><div class="bi">${ICONS["a_" + a.icon] || ICONS.a_star}</div><div class="grow" style="min-width:0"><div class="bt">${esc(a.title)}</div><div class="bd">${esc(a.desc)}</div>${
+      a.unlocked ? `<div class="bn">Earned ${esc(d(a.at))}</div>` : a.goal > 1 ? `<div class="bar"><i style="width:${Math.round(100 * a.value / a.goal)}%"></i></div><div class="bn">${a.value} of ${a.goal}</div>` : ""}</div></div>`;
+    return { sub: "Little rewards for looking after yourself.", html: `
+      <div class="card" style="padding:14px 16px;display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+        <div><div class="big" style="font-size:22px">${got} of ${A.length}</div><div class="hint muted small">earned</div></div>
+        <div><div class="big" style="font-size:22px">${S.streak || 0} ${S.streak === 1 ? "day" : "days"}</div><div class="hint muted small">current streak</div></div>
+        <div><div class="big" style="font-size:22px">${S.bestStreak || 0} ${S.bestStreak === 1 ? "day" : "days"}</div><div class="hint muted small">best streak</div></div>
+        <div><div class="big" style="font-size:22px">${S.totalStretches || 0}</div><div class="hint muted small">stretches in total</div></div>
+      </div>
+      <div class="sect"><h3>Earned</h3></div>
+      ${got ? `<div class="badges">${A.filter(a => a.unlocked).map(card).join("")}</div>` : '<p class="small muted">Nothing yet. Finish a stretch and your first one is yours.</p>'}
+      <div class="sect"><h3>Still to earn</h3></div>
+      <div class="badges">${A.filter(a => !a.unlocked).map(card).join("") || '<p class="small muted">You have them all. Well done.</p>'}</div>
+      <p class="small faint" style="margin-top:12px">Streaks count days with at least one finished stretch. Drinks and posture checks count towards their own badges.</p>` };
   },
 
   reminders() {

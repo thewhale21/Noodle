@@ -3,6 +3,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"testing/fstest"
@@ -541,5 +542,46 @@ func TestUpdateCardQueuesBehindACardAndWaitsOutPause(t *testing.T) {
 	e.Pause(&until)
 	if e.ShowUpdate(UpdateOffer{Version: "9.9.9", Current: "1.0.0"}) {
 		t.Fatal("shown while paused")
+	}
+}
+
+func TestAchievementUnlockedOnDone(t *testing.T) {
+	e, fc, st := setup(t, nil)
+	e.HandleEvent("show")
+	if fc.nShows() != 1 {
+		t.Fatal("no card")
+	}
+	if got, _ := fc.shows[0]["unlock"].(string); !strings.HasPrefix(got, "First stretch") {
+		t.Fatalf("card should announce the unlock, got %q", got)
+	}
+	e.HandleAction("done")
+	if _, ok := st.State().Achievements["first"]; !ok {
+		t.Fatal("first stretch not recorded")
+	}
+	// the next card has nothing new to announce
+	waitFor(t, "queue", func() bool { return true })
+	e.HandleEvent("show")
+	if fc.nShows() < 2 {
+		t.Fatal("no second card")
+	}
+	if got, _ := fc.shows[1]["unlock"].(string); got != "" {
+		t.Fatalf("second card announced %q", got)
+	}
+}
+
+func TestExistingHistoryIsCreditedQuietly(t *testing.T) {
+	e, _, st := setup(t, nil)
+	for i := 0; i < 12; i++ {
+		st.Log("a", "done")
+	}
+	st.UpdateState(func(s *store.State) { s.AchievementsSeeded = false; s.Achievements = nil })
+	e.seedAchievements()
+	got := st.State().Achievements
+	if _, ok := got["s10"]; !ok || !st.State().AchievementsSeeded {
+		t.Fatalf("history not credited: %v", got)
+	}
+	e.HandleEvent("show")
+	if u, _ := e.Card.(*fakeCard).shows[0]["unlock"].(string); u != "" {
+		t.Fatalf("old badge announced again: %q", u)
 	}
 }

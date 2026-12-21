@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- Achievements: 25 badges for stretches, streaks, variety, drinks, posture checks and the time of day. A card tells you when finishing it unlocks one, and the new Achievements page in Settings shows what you have and how far off the rest are. Your existing history is credited quietly the first time.
+
 ## 0.5.2
 
 - Scap squeezes: the arms now hang relaxed, then the shoulder blades squeeze, to match the steps.
