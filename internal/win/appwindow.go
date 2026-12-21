@@ -136,3 +136,18 @@ func (a *AppWindow) Close() {
 		pPostMessageW.Call(a.hwnd, wmClose, 0, 0)
 	}
 }
+
+// CloseTitled closes any window with exactly this title, and waits a moment for it to go. It clears away a
+// settings window left behind by an earlier Noodle (one that was replaced by an update, say) so that only
+// one is ever open. It reports whether there was one.
+func CloseTitled(title string) bool {
+	hwnd := findWindow(title)
+	if hwnd == 0 {
+		return false
+	}
+	pPostMessageW.Call(hwnd, wmClose, 0, 0)
+	for i := 0; i < 40 && findWindow(title) == hwnd; i++ {
+		time.Sleep(50 * time.Millisecond)
+	}
+	return true
+}

@@ -66,6 +66,11 @@ func (a *app) openSettings(pane string) {
 			win.Error("Noodle", "Noodle's settings open in Microsoft Edge or Google Chrome, and neither was found.")
 			return
 		}
+		// Nothing of ours is open (checked above), so any "Noodle Settings" window is a stray, for
+		// example one left over from before an update. Clear it so there's only ever one.
+		if win.CloseTitled("Noodle Settings") {
+			a.log.Log("closed a stray settings window")
+		}
 		srv := webui.New(assets.Resources(), "settings.html", "Noodle Settings", assets.Icon)
 		(&settingsapi.API{
 			Store: a.st, Sys: appSys{a}, Hooks: a.settings, Exe: a.exe, Version: version,
