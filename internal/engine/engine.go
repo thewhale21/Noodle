@@ -27,6 +27,8 @@ type Env struct {
 }
 
 // Timings. Variables, not constants, so tests can shrink them.
+var QueueGap = 700 * time.Millisecond // between one card leaving and the next queued one arriving
+
 var (
 	WaitSeconds       = 60.0  // an untouched card bows out after this
 	ReadingSeconds    = 180.0 // How to open, or the intro
@@ -66,6 +68,8 @@ type Engine struct {
 	nudgeSince      map[string]time.Time // when each drink/posture reminder last restarted its interval
 	nudgeCount      map[string]int       // how many of each have been shown, to rotate the wording
 	lastCard        time.Time            // when any card last opened or closed, so reminders don't stack
+	queue           []string             // cards asked for while another was up: "stretch", "drink" or "posture"
+	drainPending    bool
 	quit            chan struct{}
 }
 
@@ -226,10 +230,50 @@ func (e *Engine) stop() {
 
 func (e *Engine) showNow() {
 	if e.current != nil {
+		e.enqueue("stretch")
 		return
 	}
 	e.cancelDelay()
 	e.show(ManualSubtitle)
+}
+
+// ---- Queue ----
+
+// A card someone asks for while another is up waits its turn, so cards never replace or stack on each other.
+
+func (e *Engine) enqueue(kind string) {
+	for _, k := range e.queue {
+		if k == kind {
+			return // already waiting
+		}
+	}
+	e.queue = append(e.queue, kind)
+	e.debug("queued %s behind the card that's up (%d waiting)", kind, len(e.queue))
+}
+
+// drainQueue shows the next waiting card a moment after the current one has gone.
+func (e *Engine) drainQueue() {
+	if len(e.queue) == 0 || e.drainPending {
+		return
+	}
+	e.drainPending = true
+	time.AfterFunc(QueueGap, func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		e.drainPending = false
+		if e.current != nil || e.welcomeShowing || len(e.queue) == 0 {
+			return // something else came up; its own end will drain again
+		}
+		kind := e.queue[0]
+		e.queue = e.queue[1:]
+		e.debug("showing queued %s", kind)
+		switch kind {
+		case "stretch":
+			e.show(ManualSubtitle)
+		default:
+			e.showNudge(kind)
+		}
+	})
 }
 
 func (e *Engine) delayFired() {
@@ -449,6 +493,7 @@ func (e *Engine) closeWelcome() {
 	e.welcomeShowing = false
 	e.cancelDismiss()
 	e.Card.Hide("closed")
+	e.drainQueue()
 }
 
 // ---- Auto dismiss ----
@@ -557,6 +602,7 @@ func (e *Engine) finish(outcome string) {
 	}
 	e.Card.Hide(outcome)
 	e.changed()
+	e.drainQueue()
 }
 
 // ---- Pause ----

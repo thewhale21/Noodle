@@ -97,6 +97,7 @@ func (e *Engine) nudgeTick(idle float64) {
 // showNudge opens a reminder card now. Used by the timer and by "Try it now".
 func (e *Engine) showNudge(kind string) {
 	if e.current != nil || e.welcomeShowing {
+		e.enqueue(kind)
 		return
 	}
 	e.cancelDelay()

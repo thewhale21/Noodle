@@ -450,3 +450,30 @@ func TestNudgeWaitsForQuietHoursPauseAndOtherCards(t *testing.T) {
 		t.Fatal("shown while paused")
 	}
 }
+
+func TestCardsAskedForWhileOneIsUpQueueBehindIt(t *testing.T) {
+	e, fc, _ := setup(t, func(c *store.Config) { c.Mode = "claude" })
+	MinCardGap, QueueGap = 0, 20*time.Millisecond
+	e.HandleEvent("show-posture")
+	e.HandleEvent("show-drink")
+	e.HandleEvent("show-drink") // asking twice doesn't queue twice
+	e.HandleEvent("show")
+	if fc.nShows() != 1 || fc.shows[0]["kind"] != "posture" {
+		t.Fatalf("shows %d, want just the posture card", fc.nShows())
+	}
+	e.HandleAction("done")
+	waitFor(t, "the drink card", func() bool { return fc.nShows() == 2 })
+	if fc.shows[1]["kind"] != "drink" {
+		t.Fatalf("second card %v", fc.shows[1]["kind"])
+	}
+	e.HandleAction("done")
+	waitFor(t, "the stretch card", func() bool { return fc.nShows() == 3 })
+	if _, isNudge := fc.shows[2]["kind"]; isNudge {
+		t.Fatal("third card should be a stretch")
+	}
+	e.HandleAction("done")
+	time.Sleep(100 * time.Millisecond)
+	if fc.nShows() != 3 {
+		t.Fatalf("queue should be empty, got %d shows", fc.nShows())
+	}
+}
