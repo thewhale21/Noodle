@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Close the settings window when Noodle quits for an update
+
 ## 0.4.0
 
 - New Drink and Posture reminders. Each has its own switch and interval under Settings, and the setup wizard has a new “Drink and posture” step. Both are off until you turn them on.
