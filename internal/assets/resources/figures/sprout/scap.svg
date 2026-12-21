@@ -15,19 +15,19 @@
   <path d="M54 38 Q56.5 44 53.5 50" stroke="#A9502F" stroke-width="2.2">
     <animateTransform attributeName="transform" type="translate" values="0 0;-3.5 0;-3.5 0;0 0" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <path d="M37 42 Q26 44 26 31">
-    <animate attributeName="d" values="M37 42 Q26 44 26 31;M38 45 Q30 52 28 39;M38 45 Q30 52 28 39;M37 42 Q26 44 26 31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <path d="M37 42 Q29 48 31 58">
+    <animate attributeName="d" values="M37 42 Q29 48 31 58;M38 44 Q32 50 35 58;M38 44 Q32 50 35 58;M37 42 Q29 48 31 58" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <circle cx="26" cy="29" r="2.8" fill="#2B2420" stroke="none">
-    <animate attributeName="cx" values="26;28;28;26" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
-    <animate attributeName="cy" values="29;37;37;29" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <circle cx="31" cy="58.5" r="2.8" fill="#2B2420" stroke="none">
+    <animate attributeName="cx" values="31;35;35;31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+    <animate attributeName="cy" values="58.5;58;58;58.5" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </circle>
-  <path d="M59 42 Q70 44 70 31">
-    <animate attributeName="d" values="M59 42 Q70 44 70 31;M58 45 Q66 52 68 39;M58 45 Q66 52 68 39;M59 42 Q70 44 70 31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <path d="M59 42 Q67 48 65 58">
+    <animate attributeName="d" values="M59 42 Q67 48 65 58;M58 44 Q64 50 61 58;M58 44 Q64 50 61 58;M59 42 Q67 48 65 58" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <circle cx="70" cy="29" r="2.8" fill="#2B2420" stroke="none">
-    <animate attributeName="cx" values="70;68;68;70" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
-    <animate attributeName="cy" values="29;37;37;29" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <circle cx="65" cy="58.5" r="2.8" fill="#2B2420" stroke="none">
+    <animate attributeName="cx" values="65;61;61;65" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+    <animate attributeName="cy" values="58.5;58;58;58.5" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </circle>
   <g data-part="head">
     <g data-part="topper">
@@ -57,19 +57,19 @@
   <path d="M54 38 Q56.5 44 53.5 50" stroke="#A9502F" stroke-width="2.2">
     <animateTransform attributeName="transform" type="translate" values="0 0;-3.5 0;-3.5 0;0 0" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <path d="M37 42 Q26 44 26 31">
-    <animate attributeName="d" values="M37 42 Q26 44 26 31;M38 45 Q30 52 28 39;M38 45 Q30 52 28 39;M37 42 Q26 44 26 31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <path d="M37 42 Q29 48 31 58">
+    <animate attributeName="d" values="M37 42 Q29 48 31 58;M38 44 Q32 50 35 58;M38 44 Q32 50 35 58;M37 42 Q29 48 31 58" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <circle cx="26" cy="29" r="2.8" fill="#2B2420" stroke="none">
-    <animate attributeName="cx" values="26;28;28;26" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
-    <animate attributeName="cy" values="29;37;37;29" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <circle cx="31" cy="58.5" r="2.8" fill="#2B2420" stroke="none">
+    <animate attributeName="cx" values="31;35;35;31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+    <animate attributeName="cy" values="58.5;58;58;58.5" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </circle>
-  <path d="M59 42 Q70 44 70 31">
-    <animate attributeName="d" values="M59 42 Q70 44 70 31;M58 45 Q66 52 68 39;M58 45 Q66 52 68 39;M59 42 Q70 44 70 31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <path d="M59 42 Q67 48 65 58">
+    <animate attributeName="d" values="M59 42 Q67 48 65 58;M58 44 Q64 50 61 58;M58 44 Q64 50 61 58;M59 42 Q67 48 65 58" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <circle cx="70" cy="29" r="2.8" fill="#2B2420" stroke="none">
-    <animate attributeName="cx" values="70;68;68;70" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
-    <animate attributeName="cy" values="29;37;37;29" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <circle cx="65" cy="58.5" r="2.8" fill="#2B2420" stroke="none">
+    <animate attributeName="cx" values="65;61;61;65" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+    <animate attributeName="cy" values="58.5;58;58;58.5" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </circle>
   <g data-part="head">
     <g data-part="topper">

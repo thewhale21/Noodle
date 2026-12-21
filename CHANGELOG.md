@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- Scap squeezes: the arms now hang relaxed, then the shoulder blades squeeze, to match the steps.
+
 ## 0.5.1
 
 - An update now pops up as a character card with Update now and Snooze (4 hours). It waits while paused, in quiet hours or on a call.

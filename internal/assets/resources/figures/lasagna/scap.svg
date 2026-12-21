@@ -15,19 +15,19 @@
   <path d="M54 38 Q56.5 44 53.5 50" stroke="#A9502F" stroke-width="2.2">
     <animateTransform attributeName="transform" type="translate" values="0 0;-3.5 0;-3.5 0;0 0" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <path d="M37 42 Q26 44 26 31">
-    <animate attributeName="d" values="M37 42 Q26 44 26 31;M38 45 Q30 52 28 39;M38 45 Q30 52 28 39;M37 42 Q26 44 26 31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <path d="M37 42 Q29 48 31 58">
+    <animate attributeName="d" values="M37 42 Q29 48 31 58;M38 44 Q32 50 35 58;M38 44 Q32 50 35 58;M37 42 Q29 48 31 58" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <circle cx="26" cy="29" r="2.8" fill="#2B2420" stroke="none">
-    <animate attributeName="cx" values="26;28;28;26" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
-    <animate attributeName="cy" values="29;37;37;29" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <circle cx="31" cy="58.5" r="2.8" fill="#2B2420" stroke="none">
+    <animate attributeName="cx" values="31;35;35;31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+    <animate attributeName="cy" values="58.5;58;58;58.5" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </circle>
-  <path d="M59 42 Q70 44 70 31">
-    <animate attributeName="d" values="M59 42 Q70 44 70 31;M58 45 Q66 52 68 39;M58 45 Q66 52 68 39;M59 42 Q70 44 70 31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <path d="M59 42 Q67 48 65 58">
+    <animate attributeName="d" values="M59 42 Q67 48 65 58;M58 44 Q64 50 61 58;M58 44 Q64 50 61 58;M59 42 Q67 48 65 58" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <circle cx="70" cy="29" r="2.8" fill="#2B2420" stroke="none">
-    <animate attributeName="cx" values="70;68;68;70" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
-    <animate attributeName="cy" values="29;37;37;29" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <circle cx="65" cy="58.5" r="2.8" fill="#2B2420" stroke="none">
+    <animate attributeName="cx" values="65;61;61;65" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+    <animate attributeName="cy" values="58.5;58;58;58.5" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </circle>
   <g data-part="head">
     <path d="M32 12 L64 12 Q65.8 14.2 64 16.5 Q65.8 18.8 64 21.0 Q65.8 23.2 64 25.5 Q65.8 27.8 64 30.0 Q65.8 32.2 64 34.5 Q65.8 36.8 64 39.0 L32 39.0 Q30.2 36.8 32 34.5 Q30.2 32.2 32 30.0 Q30.2 27.8 32 25.5 Q30.2 23.2 32 21.0 Q30.2 18.8 32 16.5 Q30.2 14.2 32 12.0 Z" fill="#EDC36B" stroke="none"/><path d="M36.2 18.0 L36.2 39.0" stroke="#F7DA97" stroke-width="2.2"/><path d="M60.2 18.0 L60.2 39.0" stroke="#DFAD52" stroke-width="3.2"/><path d="M32 12 Q34 13.2 36 12 Q38 10.8 40 12 Q42 13.2 44 12 Q46 10.8 48 12 Q50 13.2 52 12 Q54 10.8 56 12 Q58 13.2 60 12 Q62 10.8 64 12 L64 15.2 Q62 14.0 60 15.2 Q58 16.4 56 15.2 Q54 14.0 52 15.2 Q50 16.4 48 15.2 Q46 14.0 44 15.2 Q42 16.4 40 15.2 Q38 14.0 36 15.2 Q34 16.4 32 15.2 Z" fill="#C9492F" stroke="none"/><path d="M32 15.2 Q34 16.4 36 15.2 Q38 14.0 40 15.2 Q42 16.4 44 15.2 Q46 14.0 48 15.2 Q50 16.4 52 15.2 Q54 14.0 56 15.2 Q58 16.4 60 15.2 Q62 14.0 64 15.2 L64 17.0 Q62 15.8 60 17.0 Q58 18.2 56 17.0 Q54 15.8 52 17.0 Q50 18.2 48 17.0 Q46 15.8 44 17.0 Q42 18.2 40 17.0 Q38 15.8 36 17.0 Q34 18.2 32 17.0 Z" fill="#F7EAD0" stroke="none"/>
@@ -51,19 +51,19 @@
   <path d="M54 38 Q56.5 44 53.5 50" stroke="#A9502F" stroke-width="2.2">
     <animateTransform attributeName="transform" type="translate" values="0 0;-3.5 0;-3.5 0;0 0" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <path d="M37 42 Q26 44 26 31">
-    <animate attributeName="d" values="M37 42 Q26 44 26 31;M38 45 Q30 52 28 39;M38 45 Q30 52 28 39;M37 42 Q26 44 26 31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <path d="M37 42 Q29 48 31 58">
+    <animate attributeName="d" values="M37 42 Q29 48 31 58;M38 44 Q32 50 35 58;M38 44 Q32 50 35 58;M37 42 Q29 48 31 58" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <circle cx="26" cy="29" r="2.8" fill="#2B2420" stroke="none">
-    <animate attributeName="cx" values="26;28;28;26" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
-    <animate attributeName="cy" values="29;37;37;29" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <circle cx="31" cy="58.5" r="2.8" fill="#2B2420" stroke="none">
+    <animate attributeName="cx" values="31;35;35;31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+    <animate attributeName="cy" values="58.5;58;58;58.5" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </circle>
-  <path d="M59 42 Q70 44 70 31">
-    <animate attributeName="d" values="M59 42 Q70 44 70 31;M58 45 Q66 52 68 39;M58 45 Q66 52 68 39;M59 42 Q70 44 70 31" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <path d="M59 42 Q67 48 65 58">
+    <animate attributeName="d" values="M59 42 Q67 48 65 58;M58 44 Q64 50 61 58;M58 44 Q64 50 61 58;M59 42 Q67 48 65 58" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </path>
-  <circle cx="70" cy="29" r="2.8" fill="#2B2420" stroke="none">
-    <animate attributeName="cx" values="70;68;68;70" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
-    <animate attributeName="cy" values="29;37;37;29" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+  <circle cx="65" cy="58.5" r="2.8" fill="#2B2420" stroke="none">
+    <animate attributeName="cx" values="65;61;61;65" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
+    <animate attributeName="cy" values="58.5;58;58;58.5" keyTimes="0;0.3;0.7;1" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
   </circle>
   <g data-part="head">
     <path d="M32 12 L64 12 Q65.8 14.2 64 16.5 Q65.8 18.8 64 21.0 Q65.8 23.2 64 25.5 Q65.8 27.8 64 30.0 Q65.8 32.2 64 34.5 Q65.8 36.8 64 39.0 L32 39.0 Q30.2 36.8 32 34.5 Q30.2 32.2 32 30.0 Q30.2 27.8 32 25.5 Q30.2 23.2 32 21.0 Q30.2 18.8 32 16.5 Q30.2 14.2 32 12.0 Z" fill="#EDC36B" stroke="none"/><path d="M36.2 18.0 L36.2 39.0" stroke="#F7DA97" stroke-width="2.2"/><path d="M60.2 18.0 L60.2 39.0" stroke="#DFAD52" stroke-width="3.2"/><path d="M32 12 Q34 13.2 36 12 Q38 10.8 40 12 Q42 13.2 44 12 Q46 10.8 48 12 Q50 13.2 52 12 Q54 10.8 56 12 Q58 13.2 60 12 Q62 10.8 64 12 L64 15.2 Q62 14.0 60 15.2 Q58 16.4 56 15.2 Q54 14.0 52 15.2 Q50 16.4 48 15.2 Q46 14.0 44 15.2 Q42 16.4 40 15.2 Q38 14.0 36 15.2 Q34 16.4 32 15.2 Z" fill="#C9492F" stroke="none"/><path d="M32 15.2 Q34 16.4 36 15.2 Q38 14.0 40 15.2 Q42 16.4 44 15.2 Q46 14.0 48 15.2 Q50 16.4 52 15.2 Q54 14.0 56 15.2 Q58 16.4 60 15.2 Q62 14.0 64 15.2 L64 17.0 Q62 15.8 60 17.0 Q58 18.2 56 17.0 Q54 15.8 52 17.0 Q50 18.2 48 17.0 Q46 15.8 44 17.0 Q42 18.2 40 17.0 Q38 15.8 36 17.0 Q34 18.2 32 17.0 Z" fill="#F7EAD0" stroke="none"/>
