@@ -341,7 +341,9 @@ function watchUpdate() {
       const u = await api("updateStatus"); const was = S.update.state; S.update = u; render();
       if (!["checking", "downloading", "installing"].includes(u.state)) { clearInterval(updTimer); if (was === "checking" && u.state === "available") toast("Noodle " + u.latest.version + " is available"); }
       if (u.state === "installing") { document.title = "Noodle Settings"; }
-    } catch (e) { /* the app is restarting into the new version; this window goes with it */ }
+    } catch (e) { /* the app has gone: it is restarting into the new version */
+      if (S.update.state === "installing") { clearInterval(updTimer); document.body.innerHTML = '<p style="padding:40px;font:16px system-ui">Noodle has updated and restarted. You can close this window and open Settings again from the tray icon.</p>'; try { window.close(); } catch (_) {} }
+    }
   }, 500);
 }
 async function updAction(what) {

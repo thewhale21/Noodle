@@ -183,6 +183,13 @@ func runApp(openSettings bool) {
 	a.tray.Run()
 
 	log.Log("quitting")
+	// An update (or Quit) must not leave the settings window behind, still showing "Installing…".
+	a.setMu.Lock()
+	sw := a.setWin
+	a.setMu.Unlock()
+	if sw.Alive() {
+		sw.Close()
+	}
 	eng.Stop()
 	host.Close()
 	time.Sleep(300 * time.Millisecond) // let the card window close
