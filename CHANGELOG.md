@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- Stop tracking build outputs
+- Add release script, changelog release notes
+
 ## 0.3.1
 
 - The stretch card no longer shows the browser's title bar or the pale margin around it. The browser window now sits inside a small frameless window cut to the card's shape, and the card's slide-out, fade and resize animations move that frame so nothing is left behind.
