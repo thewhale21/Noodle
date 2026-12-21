@@ -4,7 +4,8 @@
 
 - An update now pops up as a character card with Update now and Snooze (4 hours). It waits while paused, in quiet hours or on a call.
 - The intro card offers every focus area, not just neck and hips.
-- The eight original exercises now have their own animated figures for every character.
+- Settings lists the exercises under their body area.
+- Clearer wording on the intro card, and "While Claude Code works" is marked as only for Claude Code users.
 
 ## 0.5.0
 

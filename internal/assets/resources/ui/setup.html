@@ -250,7 +250,7 @@ const VIEWS = {
       <p class="lead">Pick what suits how you work.</p>
       <div class="opts" role="radiogroup" aria-label="Remind me">
         <button class="opt" role="radio" aria-checked="${timer}" data-mode="timer" data-k="mode-timer"><span class="dot"></span><span><div class="t">On a timer<span class="badge">Recommended</span></div><div class="d">A stretch every so often while you're at your PC.</div></span></button>
-        <button class="opt" role="radio" aria-checked="${!timer}" data-mode="claude" data-k="mode-claude"><span class="dot"></span><span><div class="t">While Claude Code works</div><div class="d">A stretch when Claude has been busy a while, so you stretch while you wait. You'll link it on the last step.</div></span></button>
+        <button class="opt" role="radio" aria-checked="${!timer}" data-mode="claude" data-k="mode-claude"><span class="dot"></span><span><div class="t">While Claude Code works</div><div class="d">Only if you use Claude Code: a stretch while Claude is busy, so you stretch while you wait. You'll link it on the last step.</div></span></button>
       </div>
       <div class="sect"><h2>${timer ? "How often?" : "At most how often?"}</h2></div>
       <div class="chips" role="radiogroup" aria-label="Interval">${INTERVALS.map(v => `<button class="chip" role="radio" aria-checked="${A.cooldownMinutes === v}" data-iv="${v}" data-k="iv-${v}">${minLabel(v)}</button>`).join("")}
@@ -304,7 +304,7 @@ const VIEWS = {
       <div class="group">
         ${sw("atLogin", A.atLogin, "Open Noodle when I sign in", "So reminders are there when your day starts.")}
         ${sw("startMenu", A.startMenu, "Add a Start menu shortcut", "Handy for opening settings later.")}
-        ${sw("connect", A.connect, "Link with Claude Code", A.mode === "claude" ? "Needed for “While Claude Code works”." : "Optional. Adds two small hooks to Claude Code's settings.")}
+        ${sw("connect", A.connect, "Link with Claude Code", A.mode === "claude" ? "Needed for “While Claude Code works”." : "Only for Claude Code users. Adds two small hooks to its settings.")}
       </div>
       ${A.connect ? `<div class="card pad" style="margin-top:12px"><div class="small muted" style="margin-bottom:6px">This is the change to <b>${esc(I.hookPath)}</b>. Your current file is backed up first.</div><pre class="diff" id="plan">${plan === null ? "Working it out…" : plan.error ? esc(plan.error) : plan.changed ? diffHTML(plan.diff) : "Already linked. Nothing to change."}</pre></div>` : ""}
       ${needs ? `<div class="tip"><span>⚠</span><span>Without the Claude Code link, “While Claude Code works” won't show any cards. You can link it later from Settings.</span></div>` : ""}

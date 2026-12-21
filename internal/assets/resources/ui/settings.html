@@ -132,6 +132,25 @@ const FOCUS = [
   { id: "legs", title: "Heavy legs", d: "Legs, ankles and circulation", icon: "legs" },
   { id: "all", title: "Everything", d: "A bit of every stretch", icon: "all" },
 ];
+const AREAS = [
+  ["Neck", ["chin-tuck", "neck-side", "scap", "doorway", "t-ext", "walk"]],
+  ["Shoulders", ["shoulder-roll", "cross-body", "triceps", "arm-circles"]],
+  ["Back", ["twist", "side-bend", "cat-cow", "forward-fold", "hug"]],
+  ["Wrists and hands", ["wrist", "wrist-pull", "wrist-circles", "finger-spread", "hand-shake", "forearm-twist"]],
+  ["Eyes", ["eyes", "eye-circles", "palming", "blink", "focus-shift", "temple"]],
+  ["Hips", ["hip-flexor", "hip-circles", "figure-four", "hip-hinge"]],
+  ["Legs", ["squat", "calf-raise", "quad", "march", "hamstring", "ankle"]],
+];
+function exGroups(list) {
+  const by = new Map(list.map(e => [e.id, e])), seen = new Set(), out = [];
+  for (const [name, ids] of AREAS) {
+    const items = ids.filter(i => by.has(i) && !seen.has(i)).map(i => (seen.add(i), by.get(i)));
+    if (items.length) out.push([name, items]);
+  }
+  const rest = list.filter(e => !seen.has(e.id));
+  if (rest.length) out.push(["More", rest]);
+  return out;
+}
 const INTERVALS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 const NUDGE_INTERVALS = [15, 20, 30, 45, 60, 90, 120];
 const NUDGES = {
@@ -256,7 +275,7 @@ const VIEWS = {
     return { sub: "When Noodle should nudge you, and when it should keep quiet.", html: `
       <div class="opts" role="radiogroup" aria-label="Remind me">
         <button class="opt" role="radio" aria-checked="${timer}" data-mode="timer" data-k="mode-timer"><span class="dot"></span><span><div class="t">On a timer<span class="badge">Recommended</span></div><div class="d">A stretch pops up every so often while you're at your PC. No other apps involved.</div></span></button>
-        <button class="opt" role="radio" aria-checked="${!timer}" data-mode="claude" data-k="mode-claude"><span class="dot"></span><span><div class="t">While Claude Code works</div><div class="d">A stretch pops up when Claude has been busy for a while, so you stretch while you wait. Needs a link to Claude Code.</div></span></button>
+        <button class="opt" role="radio" aria-checked="${!timer}" data-mode="claude" data-k="mode-claude"><span class="dot"></span><span><div class="t">While Claude Code works</div><div class="d">Only if you use Claude Code: a stretch pops up while Claude is busy, so you stretch while you wait. Needs a link to Claude Code.</div></span></button>
       </div>
       ${!timer && !S.connected ? `<div class="card" style="margin-top:12px;padding:14px 16px;display:flex;gap:12px;align-items:center"><div class="grow"><div class="label" style="font-weight:600">Not connected to Claude Code yet</div><div class="hint muted small">Cards won't appear in this mode until you connect.</div></div><button class="btn sm primary" data-go="claude">Connect…</button></div>` : ""}
       <div class="sect"><h3>Timing</h3></div>
@@ -281,7 +300,7 @@ const VIEWS = {
         ${FOCUS.map(f => `<button class="pick" role="radio" aria-checked="${c.focus === f.id}" data-focus="${f.id}" data-k="focus-${f.id}"><div class="ic">${ICONS[f.icon]}</div><div class="t">${f.title}</div><div class="d">${f.d}</div></button>`).join("")}
       </div>
       <div class="sect" style="display:flex;align-items:baseline;justify-content:space-between"><h3>Exercises</h3><span class="small muted">${on.size} of ${S.exercises.length} on${c.focus === "custom" ? " · your own mix" : ""}</span></div>
-      <div class="group ex">${S.exercises.map(e => `<label><input type="checkbox" data-ex="${esc(e.id)}" data-k="ex-${esc(e.id)}" ${on.has(e.id) ? "checked" : ""} ${on.has(e.id) && on.size === 1 ? "disabled" : ""}><span>${esc(e.name)}</span></label>`).join("")}</div>
+      ${exGroups(S.exercises).map(([name, items]) => `<div class="small muted" style="margin:14px 2px 6px;font-weight:600">${name}</div><div class="group ex">${items.map(e => `<label><input type="checkbox" data-ex="${esc(e.id)}" data-k="ex-${esc(e.id)}" ${on.has(e.id) ? "checked" : ""} ${on.has(e.id) && on.size === 1 ? "disabled" : ""}><span>${esc(e.name)}</span></label>`).join("")}</div>`).join("")}
       <p class="small faint" style="margin-top:10px">At least one exercise stays on.</p>` };
   },
 
