@@ -149,24 +149,49 @@ func CastFrom(id string) Cast {
 type Focus string
 
 const (
-	FocusNeck Focus = "neck"
-	FocusHips Focus = "hips"
-	FocusAll  Focus = "all"
+	FocusNeck      Focus = "neck"
+	FocusShoulders Focus = "shoulders"
+	FocusBack      Focus = "back"
+	FocusWrists    Focus = "wrists"
+	FocusEyes      Focus = "eyes"
+	FocusHips      Focus = "hips"
+	FocusLegs      Focus = "legs"
+	FocusAll       Focus = "all"
 )
 
-var Focuses = []Focus{FocusNeck, FocusHips, FocusAll}
+var Focuses = []Focus{FocusNeck, FocusShoulders, FocusBack, FocusWrists, FocusEyes, FocusHips, FocusLegs, FocusAll}
 
 func (f Focus) Title() string {
 	switch f {
 	case FocusNeck:
 		return "Tech neck"
+	case FocusShoulders:
+		return "Tight shoulders"
+	case FocusBack:
+		return "Stiff back"
+	case FocusWrists:
+		return "Sore wrists"
+	case FocusEyes:
+		return "Tired eyes"
 	case FocusHips:
 		return "Tight hips"
+	case FocusLegs:
+		return "Heavy legs"
 	}
 	return "General stiffness"
 }
 
-// IDs returns the exercise ids for this focus, or nil for all of them.
+// Valid reports whether f is one of the focus areas.
+func (f Focus) Valid() bool {
+	for _, k := range Focuses {
+		if k == f {
+			return true
+		}
+	}
+	return false
+}
+
+// IDs returns the exercise ids for this focus, or nil for all of them. Each area has six.
 func (f Focus) IDs() map[string]bool {
 	set := func(ids ...string) map[string]bool {
 		m := map[string]bool{}
@@ -178,8 +203,18 @@ func (f Focus) IDs() map[string]bool {
 	switch f {
 	case FocusNeck:
 		return set("chin-tuck", "neck-side", "scap", "doorway", "t-ext", "walk")
+	case FocusShoulders:
+		return set("shoulder-roll", "cross-body", "triceps", "arm-circles", "scap", "doorway")
+	case FocusBack:
+		return set("twist", "side-bend", "t-ext", "cat-cow", "forward-fold", "hug")
+	case FocusWrists:
+		return set("wrist", "wrist-pull", "wrist-circles", "finger-spread", "hand-shake", "forearm-twist")
+	case FocusEyes:
+		return set("eyes", "eye-circles", "palming", "blink", "focus-shift", "temple")
 	case FocusHips:
-		return set("hip-flexor", "calf-raise", "walk", "t-ext")
+		return set("hip-flexor", "hip-circles", "figure-four", "hip-hinge", "calf-raise", "walk")
+	case FocusLegs:
+		return set("squat", "calf-raise", "quad", "march", "hamstring", "ankle")
 	}
 	return nil
 }

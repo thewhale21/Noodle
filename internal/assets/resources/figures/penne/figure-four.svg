@@ -1,0 +1,62 @@
+<svg overflow="visible" data-character="penne" xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" fill="none" stroke="#2B2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-figure="figure-four"><defs><filter id="paper-figure-four-penne" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="o"/><feFlood flood-color="#3A2A20"/><feComposite in2="o" operator="in" result="outline"/><feMorphology in="SourceAlpha" operator="dilate" radius="4.2" result="d"/><feFlood flood-color="#FFFFFF"/><feComposite in2="d" operator="in" result="edge"/><feOffset in="d" dx="1.8" dy="2.8" result="so"/><feFlood flood-color="#3A2A20" flood-opacity="0.26"/><feComposite in2="so" operator="in" result="shadow"/><feMerge><feMergeNode in="shadow"/><feMergeNode in="edge"/><feMergeNode in="outline"/></feMerge></filter></defs><g data-part="paper" filter="url(#paper-figure-four-penne)">
+  
+  
+  <g data-part="legs">
+    <path d="M43 58 Q42 71 40 83"><animate attributeName="d" values="M43 58 Q42 71 40 83;M43 58 Q39 72 40 83;M43 58 Q39 72 40 83;M43 58 Q42 71 40 83" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/></path>
+    <path d="M53 58 Q54 71 56 83"><animate attributeName="d" values="M53 58 Q54 71 56 83;M53 58 Q71 62 44 71;M53 58 Q71 62 44 71;M53 58 Q54 71 56 83" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/></path>
+    <ellipse cx="38" cy="85" rx="4.5" ry="2.6" fill="#2B2420" stroke="none"></ellipse>
+    <ellipse cx="58" cy="85" rx="4.5" ry="2.6" fill="#2B2420" stroke="none"><animate attributeName="cx" values="58;44;44;58" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/><animate attributeName="cy" values="85;71;71;85" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/></ellipse>
+  </g>
+  <g data-part="upper"><animateTransform attributeName="transform" type="translate" values="0 0;0 2;0 2;0 0" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/>
+  <path data-part="body" d="M35 23 L61 23 L61 58 L35 65 Z" fill="#EEBF62" stroke="none"/><path d="M38.2 23.0 L38.2 61.6" stroke="#F8D58E" stroke-width="2.2"/><path d="M58.2 23.0 L58.2 56.3" stroke="#E0AA50" stroke-width="3.2"/><path d="M36.8 23.0 L36.8 62.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M41.5 23.0 L41.5 60.8" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M48 23.0 L48 59.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M54.5 23.0 L54.5 57.2" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M59.2 23.0 L59.2 56.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/>
+  
+  <g data-part="head">
+    <path d="M35 12.0 L61 4.0 L61 37 L35 37 Z" fill="#EEBF62" stroke="none"/><path d="M38.2 14.0 L38.2 37.0" stroke="#F8D58E" stroke-width="2.2"/><path d="M58.2 7.9 L58.2 37.0" stroke="#E0AA50" stroke-width="3.2"/><path d="M36.8 15.4 L36.8 37.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M41.5 14.0 L41.5 37.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M48 12.0 L48 37.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M54.5 10.0 L54.5 37.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M59.2 8.6 L59.2 37.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><ellipse cx="48" cy="8.5" rx="11.5" ry="2.4" fill="#B5812B" stroke="none" transform="rotate(-17 48 8.5)"/>
+    <g data-part="face" transform="translate(0 -6)">
+      <circle cx="40" cy="33" r="2.6" fill="#F2A58A" stroke="none"/>
+      <circle cx="56" cy="33" r="2.6" fill="#F2A58A" stroke="none"/>
+      <ellipse cx="44" cy="28" rx="1.8" ry="2.4" fill="#2B2420" stroke="none">
+        <animate attributeName="ry" values="2.4;2.4;0.3;2.4;2.4" keyTimes="0;0.9;0.94;0.98;1" dur="4.9s" repeatCount="indefinite"/>
+      </ellipse><circle cx="44.6" cy="27.1" r="0.62" fill="#FFFFFF" stroke="none"><animate attributeName="opacity" values="1;1;0;1;1" keyTimes="0;0.9;0.94;0.98;1" dur="4.9s" repeatCount="indefinite"/></circle>
+      <ellipse cx="52" cy="28" rx="1.8" ry="2.4" fill="#2B2420" stroke="none">
+        <animate attributeName="ry" values="2.4;2.4;0.3;2.4;2.4" keyTimes="0;0.9;0.94;0.98;1" dur="4.9s" repeatCount="indefinite"/>
+      </ellipse><circle cx="52.6" cy="27.1" r="0.62" fill="#FFFFFF" stroke="none"><animate attributeName="opacity" values="1;1;0;1;1" keyTimes="0;0.9;0.94;0.98;1" dur="4.9s" repeatCount="indefinite"/></circle>
+      <path d="M44.8 32.5 Q48 37.2 51.2 32.5 Z" fill="#2B2420" stroke="#2B2420" stroke-width="1.4"/>
+    </g>
+  </g>
+  <path d="M37 41 L29 50 L37 58"/>
+  <circle cx="37" cy="58" r="2.8" fill="#2B2420" stroke="none"/>
+  <path d="M59 41 L67 50 L59 58"/>
+  <circle cx="59" cy="58" r="2.8" fill="#2B2420" stroke="none"/>
+  </g>
+</g>
+  
+  <g data-part="legs">
+    <path d="M43 58 Q42 71 40 83"><animate attributeName="d" values="M43 58 Q42 71 40 83;M43 58 Q39 72 40 83;M43 58 Q39 72 40 83;M43 58 Q42 71 40 83" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/></path>
+    <path d="M53 58 Q54 71 56 83"><animate attributeName="d" values="M53 58 Q54 71 56 83;M53 58 Q71 62 44 71;M53 58 Q71 62 44 71;M53 58 Q54 71 56 83" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/></path>
+    <ellipse cx="38" cy="85" rx="4.5" ry="2.6" fill="#2B2420" stroke="none"></ellipse>
+    <ellipse cx="58" cy="85" rx="4.5" ry="2.6" fill="#2B2420" stroke="none"><animate attributeName="cx" values="58;44;44;58" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/><animate attributeName="cy" values="85;71;71;85" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/></ellipse>
+  </g>
+  <g data-part="upper"><animateTransform attributeName="transform" type="translate" values="0 0;0 2;0 2;0 0" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/>
+  <path data-part="body" d="M35 23 L61 23 L61 58 L35 65 Z" fill="#EEBF62" stroke="none"/><path d="M38.2 23.0 L38.2 61.6" stroke="#F8D58E" stroke-width="2.2"/><path d="M58.2 23.0 L58.2 56.3" stroke="#E0AA50" stroke-width="3.2"/><path d="M36.8 23.0 L36.8 62.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M41.5 23.0 L41.5 60.8" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M48 23.0 L48 59.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M54.5 23.0 L54.5 57.2" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M59.2 23.0 L59.2 56.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/>
+  
+  <g data-part="head">
+    <path d="M35 12.0 L61 4.0 L61 37 L35 37 Z" fill="#EEBF62" stroke="none"/><path d="M38.2 14.0 L38.2 37.0" stroke="#F8D58E" stroke-width="2.2"/><path d="M58.2 7.9 L58.2 37.0" stroke="#E0AA50" stroke-width="3.2"/><path d="M36.8 15.4 L36.8 37.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M41.5 14.0 L41.5 37.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M48 12.0 L48 37.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M54.5 10.0 L54.5 37.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><path d="M59.2 8.6 L59.2 37.0" stroke="#CC933D" stroke-width="1.3" opacity="0.8"/><ellipse cx="48" cy="8.5" rx="11.5" ry="2.4" fill="#B5812B" stroke="none" transform="rotate(-17 48 8.5)"/>
+    <g data-part="face" transform="translate(0 -6)">
+      <circle cx="40" cy="33" r="2.6" fill="#F2A58A" stroke="none"/>
+      <circle cx="56" cy="33" r="2.6" fill="#F2A58A" stroke="none"/>
+      <ellipse cx="44" cy="28" rx="1.8" ry="2.4" fill="#2B2420" stroke="none">
+        <animate attributeName="ry" values="2.4;2.4;0.3;2.4;2.4" keyTimes="0;0.9;0.94;0.98;1" dur="4.9s" repeatCount="indefinite"/>
+      </ellipse><circle cx="44.6" cy="27.1" r="0.62" fill="#FFFFFF" stroke="none"><animate attributeName="opacity" values="1;1;0;1;1" keyTimes="0;0.9;0.94;0.98;1" dur="4.9s" repeatCount="indefinite"/></circle>
+      <ellipse cx="52" cy="28" rx="1.8" ry="2.4" fill="#2B2420" stroke="none">
+        <animate attributeName="ry" values="2.4;2.4;0.3;2.4;2.4" keyTimes="0;0.9;0.94;0.98;1" dur="4.9s" repeatCount="indefinite"/>
+      </ellipse><circle cx="52.6" cy="27.1" r="0.62" fill="#FFFFFF" stroke="none"><animate attributeName="opacity" values="1;1;0;1;1" keyTimes="0;0.9;0.94;0.98;1" dur="4.9s" repeatCount="indefinite"/></circle>
+      <path d="M44.8 32.5 Q48 37.2 51.2 32.5 Z" fill="#2B2420" stroke="#2B2420" stroke-width="1.4"/>
+    </g>
+  </g>
+  <path d="M37 41 L29 50 L37 58"/>
+  <circle cx="37" cy="58" r="2.8" fill="#2B2420" stroke="none"/>
+  <path d="M59 41 L67 50 L59 58"/>
+  <circle cx="59" cy="58" r="2.8" fill="#2B2420" stroke="none"/>
+  </g>
+<g fill="none" stroke="#D97757" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><g opacity="0"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.4;0.75;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" dur="5s" repeatCount="indefinite"/><path d="M76 54 L76 68"/><path d="M72 64 L76 69 L80 64"/></g></g></svg>

@@ -117,5 +117,439 @@
       "Lower slowly, taking about 2 seconds, until your heels touch down. Do 20."
     ],
     "tip": "Keep your weight over your big toes so your ankles don't roll outward."
+  },
+  {
+    "id": "wrist",
+    "name": "Prayer stretch",
+    "instruction": "Palms together at your chest, lower your hands.",
+    "spec": "20 sec",
+    "durationSeconds": 30,
+    "figure": "figures/wrist.svg",
+    "steps": [
+      "Stand or sit tall and bring your palms together in front of your chest, fingers pointing up.",
+      "Keeping your palms pressed together, slowly lower your hands toward your waist until you feel a stretch in your wrists and forearms.",
+      "Hold for about 20 seconds and breathe normally.",
+      "Raise your hands back to your chest to release."
+    ],
+    "tip": "Keep your palms and the base of your hands touching. Stop short of any pinching or sharp feeling."
+  },
+  {
+    "id": "wrist-pull",
+    "name": "Wrist flexor stretch",
+    "instruction": "Arm out, fingers up, gently pull them back.",
+    "spec": "20 sec each side",
+    "durationSeconds": 45,
+    "figure": "figures/wrist-pull.svg",
+    "steps": [
+      "Hold one arm out in front of you with your elbow straight and your palm facing forward, fingers pointing up.",
+      "With your other hand, gently draw your fingers back toward your body.",
+      "Hold for 20 seconds. You should feel a stretch along the inside of your forearm.",
+      "Release, then do the other side."
+    ],
+    "tip": "Keep your elbow straight but not locked, and pull gently. This is a stretch, not a test."
+  },
+  {
+    "id": "wrist-circles",
+    "name": "Wrist circles",
+    "instruction": "Make slow circles with your hands.",
+    "spec": "10 each way",
+    "durationSeconds": 40,
+    "figure": "figures/wrist-circles.svg",
+    "steps": [
+      "Hold your arms out in front of you or bend your elbows with your hands up. Make loose fists.",
+      "Slowly draw big circles with your fists, moving only your wrists.",
+      "Do 10 circles one way, then 10 the other way.",
+      "Shake your hands out when you finish."
+    ],
+    "tip": "Keep your forearms still so the movement comes from the wrist. Slow circles beat fast ones."
+  },
+  {
+    "id": "finger-spread",
+    "name": "Finger spreads",
+    "instruction": "Squeeze into a fist, then spread your fingers wide.",
+    "spec": "10 reps",
+    "durationSeconds": 30,
+    "figure": "figures/finger-spread.svg",
+    "steps": [
+      "Hold your hands up in front of you.",
+      "Squeeze both hands into gentle fists and hold for 2 seconds.",
+      "Open your hands and spread your fingers as wide as you comfortably can, holding for 2 seconds.",
+      "Repeat 10 times."
+    ],
+    "tip": "A gentle fist is enough. Squeezing hard defeats the point of the stretch."
+  },
+  {
+    "id": "hand-shake",
+    "name": "Shake it out",
+    "instruction": "Let your hands go loose and shake them out.",
+    "spec": "15 sec",
+    "durationSeconds": 20,
+    "figure": "figures/hand-shake.svg",
+    "steps": [
+      "Let your arms hang or bend your elbows a little.",
+      "Relax your hands completely and shake them out, like flicking off water.",
+      "Keep going for about 15 seconds, then let them rest."
+    ],
+    "tip": "Keep your shoulders relaxed and let your wrists be floppy. It should feel loose, not forced."
+  },
+  {
+    "id": "forearm-twist",
+    "name": "Forearm twists",
+    "instruction": "Elbows at your sides, turn your palms up then down.",
+    "spec": "15 reps",
+    "durationSeconds": 35,
+    "figure": "figures/forearm-twist.svg",
+    "steps": [
+      "Tuck your elbows against your sides and bend them to about 90 degrees, hands in front of you.",
+      "Slowly turn your palms up as far as is comfortable, then turn them down.",
+      "Keep your elbows by your sides throughout.",
+      "Do 15 slow turns."
+    ],
+    "tip": "Move from the forearm and keep your shoulders down. Skip any turn that pinches your elbow."
+  },
+  {
+    "id": "shoulder-roll",
+    "name": "Shoulder rolls",
+    "instruction": "Lift, roll back, and drop your shoulders.",
+    "spec": "10 slow rolls",
+    "durationSeconds": 40,
+    "figure": "figures/shoulder-roll.svg",
+    "steps": [
+      "Stand or sit tall with your arms relaxed.",
+      "Lift your shoulders up toward your ears.",
+      "Roll them back and down in a big slow circle.",
+      "Do 10 rolls backward, then a few forward if that feels good."
+    ],
+    "tip": "Make the circles as big as is comfortable and breathe out as your shoulders drop."
+  },
+  {
+    "id": "cross-body",
+    "name": "Cross-body shoulder stretch",
+    "instruction": "Pull one arm across your chest.",
+    "spec": "20 sec each side",
+    "durationSeconds": 45,
+    "figure": "figures/cross-body.svg",
+    "steps": [
+      "Bring one arm straight across your chest at about shoulder height.",
+      "Use your other hand to hold it just above or below the elbow and draw it gently closer.",
+      "Keep both shoulders down and hold for 20 seconds.",
+      "Release and do the other side."
+    ],
+    "tip": "Pull on the arm, not the elbow joint. If your shoulder creeps up toward your ear, ease off."
+  },
+  {
+    "id": "triceps",
+    "name": "Overhead triceps stretch",
+    "instruction": "Hand down your back, nudge the elbow.",
+    "spec": "20 sec each side",
+    "durationSeconds": 45,
+    "figure": "figures/triceps.svg",
+    "steps": [
+      "Raise one arm, bend the elbow and let your hand drop behind your head toward the middle of your back.",
+      "Use your other hand to gently press that elbow back and toward your head.",
+      "Keep your ribs down and hold for 20 seconds.",
+      "Release and swap sides."
+    ],
+    "tip": "Keep your neck long and don't arch your lower back. Stop if you feel any pinching in the shoulder."
+  },
+  {
+    "id": "arm-circles",
+    "name": "Arm circles",
+    "instruction": "Arms out wide, make small circles.",
+    "spec": "10 each way",
+    "durationSeconds": 40,
+    "figure": "figures/arm-circles.svg",
+    "steps": [
+      "Stand tall and lift your arms out to the sides at shoulder height.",
+      "Make small circles with your arms, about the size of a dinner plate.",
+      "Do 10 circles forward, then 10 backward, making them a little bigger each time.",
+      "Lower your arms and shake them out."
+    ],
+    "tip": "Keep your shoulders down away from your ears and your neck relaxed."
+  },
+  {
+    "id": "twist",
+    "name": "Seated twist",
+    "instruction": "Turn your upper body to look over one shoulder.",
+    "spec": "15 sec each side",
+    "durationSeconds": 40,
+    "figure": "figures/twist.svg",
+    "steps": [
+      "Sit or stand tall with your feet flat and your hips facing forward.",
+      "Slowly turn your chest and head to look over one shoulder. Rest a hand on the chair back or the opposite knee if you like.",
+      "Hold for about 15 seconds, breathing normally.",
+      "Return to the middle and turn the other way."
+    ],
+    "tip": "Turn from your mid back rather than yanking with your arms, and keep sitting tall."
+  },
+  {
+    "id": "side-bend",
+    "name": "Overhead side reach",
+    "instruction": "Reach up tall, then lean gently to each side.",
+    "spec": "20 sec each side",
+    "durationSeconds": 50,
+    "figure": "figures/side-bend.svg",
+    "steps": [
+      "Stand or sit tall and raise both arms overhead, holding one wrist if that is comfortable.",
+      "Lengthen up through the top of your head.",
+      "Lean slowly to one side until you feel a stretch along the opposite ribs. Hold for 20 seconds.",
+      "Come back to the middle and lean the other way."
+    ],
+    "tip": "Keep your hips still and lean straight out to the side, not forward or back."
+  },
+  {
+    "id": "cat-cow",
+    "name": "Seated cat-cow",
+    "instruction": "Round your back, then lift your chest.",
+    "spec": "8 slow reps",
+    "durationSeconds": 40,
+    "figure": "figures/cat-cow.svg",
+    "steps": [
+      "Sit tall near the front of your chair with your hands resting on your thighs.",
+      "Breathe out, tuck your chin and round your back like a cat.",
+      "Breathe in, lift your chest and gently arch, looking straight ahead.",
+      "Flow between the two for 8 slow reps."
+    ],
+    "tip": "Keep it small and smooth. You should feel the movement through your whole spine, not just your lower back."
+  },
+  {
+    "id": "forward-fold",
+    "name": "Standing forward fold",
+    "instruction": "Hinge forward and let your head and arms hang.",
+    "spec": "20 sec",
+    "durationSeconds": 30,
+    "figure": "figures/forward-fold.svg",
+    "steps": [
+      "Stand with your feet hip-width apart and your knees slightly bent.",
+      "Hinge forward from your hips and let your head and arms hang toward the floor.",
+      "Hold for about 20 seconds, breathing slowly. Let your back and neck be heavy.",
+      "Rise slowly, rolling up one bone at a time."
+    ],
+    "tip": "Keep a soft bend in your knees. Come up slowly to avoid getting dizzy."
+  },
+  {
+    "id": "hug",
+    "name": "Self-hug",
+    "instruction": "Wrap your arms around yourself and round your upper back.",
+    "spec": "20 sec",
+    "durationSeconds": 30,
+    "figure": "figures/hug.svg",
+    "steps": [
+      "Wrap your arms around yourself as if you were giving yourself a big hug.",
+      "Reach each hand toward the opposite shoulder blade.",
+      "Gently round your upper back and let your head drop forward a little.",
+      "Breathe for 20 seconds, then let go."
+    ],
+    "tip": "Breathe into the space between your shoulder blades."
+  },
+  {
+    "id": "eyes",
+    "name": "20-20-20 eye rest",
+    "instruction": "Look at something 20 feet away for 20 seconds.",
+    "spec": "20 sec",
+    "durationSeconds": 25,
+    "figure": "figures/eyes.svg",
+    "steps": [
+      "Look away from your screen.",
+      "Find something about 20 feet (6 metres) away, such as a window or the far wall.",
+      "Rest your eyes on it for 20 seconds and blink gently.",
+      "Look back at your screen."
+    ],
+    "tip": "A window is ideal. Let your eyes go soft rather than staring hard."
+  },
+  {
+    "id": "eye-circles",
+    "name": "Eye circles",
+    "instruction": "Trace a big slow circle with your eyes.",
+    "spec": "5 each way",
+    "durationSeconds": 30,
+    "figure": "figures/eye-circles.svg",
+    "steps": [
+      "Sit comfortably and keep your head still.",
+      "Look up, then slowly circle your eyes clockwise as if tracing a big clock face.",
+      "Do 5 slow circles, then 5 the other way.",
+      "Close your eyes for a moment and then blink a few times."
+    ],
+    "tip": "Keep your head still and move only your eyes. Stop if you feel dizzy."
+  },
+  {
+    "id": "palming",
+    "name": "Palming",
+    "instruction": "Cup your palms over closed eyes and rest.",
+    "spec": "30 sec",
+    "durationSeconds": 35,
+    "figure": "figures/palming.svg",
+    "steps": [
+      "Rub your palms together for a few seconds to warm them.",
+      "Close your eyes and cup your palms gently over them, without pressing on your eyeballs.",
+      "Rest your elbows on your desk if you can and breathe slowly for 30 seconds.",
+      "Lower your hands and open your eyes slowly."
+    ],
+    "tip": "It should be dark and calm. If light leaks in, adjust your hands without pressing."
+  },
+  {
+    "id": "blink",
+    "name": "Slow blinks",
+    "instruction": "Squeeze your eyes shut, then open wide.",
+    "spec": "10 blinks",
+    "durationSeconds": 25,
+    "figure": "figures/blink.svg",
+    "steps": [
+      "Close your eyes gently and squeeze them shut for 2 seconds.",
+      "Open them wide and look into the distance.",
+      "Repeat 10 times.",
+      "Finish with a few relaxed blinks."
+    ],
+    "tip": "Screens make us blink less often. A deliberate full blink helps spread moisture across your eyes."
+  },
+  {
+    "id": "focus-shift",
+    "name": "Near and far focus",
+    "instruction": "Look at your thumb, then something far away.",
+    "spec": "10 shifts",
+    "durationSeconds": 40,
+    "figure": "figures/focus-shift.svg",
+    "steps": [
+      "Hold your thumb up about an arm's length from your face.",
+      "Focus on your thumb for 3 seconds.",
+      "Shift your focus to something far away for 3 seconds.",
+      "Repeat 10 times."
+    ],
+    "tip": "Keep your head still and let your eyes do the focusing. Rest if your eyes feel tired."
+  },
+  {
+    "id": "temple",
+    "name": "Temple massage",
+    "instruction": "Make small circles at your temples.",
+    "spec": "30 sec",
+    "durationSeconds": 35,
+    "figure": "figures/temple.svg",
+    "steps": [
+      "Place your fingertips on your temples, just beside your eyes.",
+      "Make slow, small circles with light pressure.",
+      "Keep going for 30 seconds and relax your jaw.",
+      "Drop your hands and take a slow breath."
+    ],
+    "tip": "Use a light touch. It should feel soothing, not sore."
+  },
+  {
+    "id": "squat",
+    "name": "Desk squats",
+    "instruction": "Sit back like you are about to sit down, then stand.",
+    "spec": "10 reps",
+    "durationSeconds": 40,
+    "figure": "figures/squat.svg",
+    "steps": [
+      "Stand with your feet about shoulder-width apart and hold your hands together in front of your chest.",
+      "Push your hips back and bend your knees as if you were about to sit in a chair.",
+      "Lower as far as is comfortable, keeping your chest up and your heels down.",
+      "Press through your feet to stand tall. Do 10."
+    ],
+    "tip": "Keep your knees in line with your toes and your weight in your heels."
+  },
+  {
+    "id": "quad",
+    "name": "Standing quad stretch",
+    "instruction": "Hold your foot behind you, knees together.",
+    "spec": "20 sec each side",
+    "durationSeconds": 50,
+    "figure": "figures/quad.svg",
+    "steps": [
+      "Stand tall near your desk or a wall and hold on for balance.",
+      "Bend one knee and hold that foot behind you with the same-side hand.",
+      "Keep your knees close together and your hips tucked slightly under. Hold for 20 seconds.",
+      "Lower and swap sides."
+    ],
+    "tip": "Don't pull hard. If you can't reach your foot, loop a belt or a strap around it."
+  },
+  {
+    "id": "march",
+    "name": "Marching on the spot",
+    "instruction": "Lift your knees and swing your arms.",
+    "spec": "30 sec",
+    "durationSeconds": 35,
+    "figure": "figures/march.svg",
+    "steps": [
+      "Stand tall with your feet hip-width apart.",
+      "March on the spot, lifting your knees to a comfortable height and swinging your arms.",
+      "Keep a steady rhythm for 30 seconds.",
+      "Slow down and shake out your legs."
+    ],
+    "tip": "Stay light on your feet and hold the desk if you need to steady yourself."
+  },
+  {
+    "id": "hamstring",
+    "name": "Hamstring stretch",
+    "instruction": "Heel forward, toes up, hinge from the hips.",
+    "spec": "20 sec each side",
+    "durationSeconds": 50,
+    "figure": "figures/hamstring.svg",
+    "steps": [
+      "Stand facing your desk and place one heel a short step in front of you with your toes pointing up.",
+      "Keep that leg straight and hinge forward from your hips with a long back.",
+      "Reach your hands toward your shin until you feel a stretch behind your thigh. Hold for 20 seconds.",
+      "Stand up and swap legs."
+    ],
+    "tip": "Keep your back long rather than rounding to reach further. Feel it behind the thigh, not behind the knee."
+  },
+  {
+    "id": "ankle",
+    "name": "Ankle circles",
+    "instruction": "Lift one foot and draw circles with your toes.",
+    "spec": "10 each way, each foot",
+    "durationSeconds": 45,
+    "figure": "figures/ankle.svg",
+    "steps": [
+      "Hold your desk for balance and lift one foot just off the floor.",
+      "Slowly draw big circles with your toes, moving only your ankle.",
+      "Do 10 circles one way, then 10 the other.",
+      "Swap feet."
+    ],
+    "tip": "Go slow and make the circles as big as is comfortable."
+  },
+  {
+    "id": "hip-circles",
+    "name": "Hip circles",
+    "instruction": "Hands on hips, draw big circles with your hips.",
+    "spec": "8 each way",
+    "durationSeconds": 40,
+    "figure": "figures/hip-circles.svg",
+    "steps": [
+      "Stand with your feet a little wider than your hips and your hands on your hips.",
+      "Slowly draw a big circle with your hips, as if you were hula hooping.",
+      "Do 8 circles one way, then 8 the other way.",
+      "Keep your shoulders quiet and your knees soft."
+    ],
+    "tip": "Keep your upper body steady and let your hips do the work."
+  },
+  {
+    "id": "figure-four",
+    "name": "Standing figure four",
+    "instruction": "Ankle on the opposite knee, sit back.",
+    "spec": "20 sec each side",
+    "durationSeconds": 50,
+    "figure": "figures/figure-four.svg",
+    "steps": [
+      "Hold your desk or a wall for balance.",
+      "Cross one ankle over the opposite knee so your legs make a figure four.",
+      "Bend your standing knee and sit your hips back until you feel a stretch in the outside of your hip. Hold for 20 seconds.",
+      "Lower and swap sides."
+    ],
+    "tip": "Keep your chest lifted and your hand on the desk for balance. Skip this one if your knees complain."
+  },
+  {
+    "id": "hip-hinge",
+    "name": "Hip hinges",
+    "instruction": "Hands behind your head, push your hips back.",
+    "spec": "10 reps",
+    "durationSeconds": 40,
+    "figure": "figures/hip-hinge.svg",
+    "steps": [
+      "Stand with your feet hip-width apart, hands lightly behind your head and elbows wide.",
+      "Soften your knees and push your hips straight back, leaning your chest forward with a flat back.",
+      "Stop when you feel your hamstrings working, then squeeze your glutes to stand tall.",
+      "Do 10 slow reps."
+    ],
+    "tip": "Think of closing a car door with your hips. Keep your back long, not rounded."
   }
 ]

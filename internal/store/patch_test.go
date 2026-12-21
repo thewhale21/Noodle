@@ -57,7 +57,7 @@ func TestPatchFocusAndExercises(t *testing.T) {
 	if c.Focus != "custom" || len(c.EnabledExercises) != 2 || c.EnabledExercises[0] != "scap" {
 		t.Fatalf("custom: %+v", c)
 	}
-	c, _ = s.Patch([]byte(`{"enabledExercises":["hip-flexor","calf-raise","walk","t-ext"]}`))
+	c, _ = s.Patch([]byte(`{"enabledExercises":["hip-flexor","calf-raise","walk"]}`))
 	if c.Focus != "hips" {
 		t.Fatalf("matching set should read as hips, got %q", c.Focus)
 	}

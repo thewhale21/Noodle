@@ -191,7 +191,7 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 		c.Focus = s.focusFor(want)
 	case p.Focus != nil:
 		f := Focus(*p.Focus)
-		if f != FocusNeck && f != FocusHips && f != FocusAll {
+		if !f.Valid() {
 			return c, fmt.Errorf("unknown focus %q", *p.Focus)
 		}
 		c.Focus = string(f)

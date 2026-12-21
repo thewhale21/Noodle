@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- New focus areas, six exercises each: Tight shoulders, Stiff back, Sore wrists, Tired eyes and Heavy legs, alongside Tech neck and Tight hips. Pick one in Settings or in the setup wizard to target it.
+- 29 new desk exercises, each animated for all five characters: prayer stretch, wrist flexor stretch, wrist circles, finger spreads, shake it out, forearm twists, shoulder rolls, cross-body and triceps stretches, arm circles, seated twist, overhead side reach, seated cat-cow, forward fold, self-hug, 20-20-20 eye rest, eye circles, palming, slow blinks, near and far focus, temple massage, desk squats, quad and hamstring stretches, marching, ankle circles, hip circles, standing figure four and hip hinges.
+
+
 ## 0.4.4
 
 - Fix blank setup window on some graphics drivers
