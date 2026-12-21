@@ -33,7 +33,10 @@ func OpenApp(browser, profile, url, title string, w, h int) (*AppWindow, error) 
 		fmt.Sprintf("--window-size=%d,%d", w+16, h+48),
 		"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
 		"--disable-background-mode", "--disable-session-crashed-bubble", "--hide-crash-restore-bubble",
-		"--disable-features=Translate,msEdgeSidebarV2,msEdgeSplitWindow,EdgeShoppingAssistant",
+		"--disable-features=Translate,msEdgeSidebarV2,msEdgeSplitWindow,EdgeShoppingAssistant,CalculateNativeWinOcclusion",
+		// The setup and settings pages are simple, so draw them in software. Some graphics drivers (and
+		// virtual machines) show a browser window that is moved or hidden while it starts as a blank rectangle.
+		"--disable-gpu", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
 	}
 	known := browserWindows() // so the new window can be told apart from any the person already has open
 	si := new(syscall.StartupInfo)
@@ -69,6 +72,7 @@ func OpenApp(browser, profile, url, title string, w, h int) (*AppWindow, error) 
 	a.fitAndCenter(w, h)
 	pShowWindow.Call(hwnd, 5) // SW_SHOW
 	a.Focus()
+	a.repaint()
 	return a, nil
 }
 
@@ -99,6 +103,17 @@ func (a *AppWindow) fitAndCenter(w, h int) {
 			break
 		}
 	}
+}
+
+// repaint makes the browser draw its page: a window that was kept off screen while it loaded can come up
+// blank until it is resized, so grow it by a pixel and put it back.
+func (a *AppWindow) repaint() {
+	time.Sleep(120 * time.Millisecond)
+	var r rect
+	pGetWindowRect.Call(a.hwnd, uintptr(unsafe.Pointer(&r)))
+	pSetWindowPos.Call(a.hwnd, 0, uintptr(r.left), uintptr(r.top), uintptr(r.w()+1), uintptr(r.h()), swpNoZOrder|swpNoActivate)
+	time.Sleep(60 * time.Millisecond)
+	pSetWindowPos.Call(a.hwnd, 0, uintptr(r.left), uintptr(r.top), uintptr(r.w()), uintptr(r.h()), swpNoZOrder|swpNoActivate)
 }
 
 // Focus brings the window to the front (restoring it if it was minimised).
