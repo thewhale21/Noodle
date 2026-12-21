@@ -227,7 +227,7 @@ func StartHidden(cmdline string) error {
 	si.ShowWindow = swHide
 	pi := new(syscall.ProcessInformation)
 	cl, _ := syscall.UTF16FromString(cmdline)
-	if err := syscall.CreateProcess(nil, &cl[0], nil, nil, false, 0x08000000|0x00000008, nil, nil, si, pi); err != nil {
+	if err := syscall.CreateProcess(nil, &cl[0], nil, nil, false, 0x08000000, nil, nil, si, pi); err != nil {
 		return err
 	}
 	syscall.CloseHandle(pi.Thread)

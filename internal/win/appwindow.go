@@ -35,6 +35,7 @@ func OpenApp(browser, profile, url, title string, w, h int) (*AppWindow, error) 
 		"--disable-background-mode", "--disable-session-crashed-bubble", "--hide-crash-restore-bubble",
 		"--disable-features=Translate,msEdgeSidebarV2,msEdgeSplitWindow,EdgeShoppingAssistant",
 	}
+	known := browserWindows() // so the new window can be told apart from any the person already has open
 	si := new(syscall.StartupInfo)
 	si.Cb = uint32(unsafe.Sizeof(*si))
 	si.Flags = syscall.STARTF_USESHOWWINDOW
@@ -47,9 +48,16 @@ func OpenApp(browser, profile, url, title string, w, h int) (*AppWindow, error) 
 	syscall.CloseHandle(pi.Thread)
 
 	var hwnd uintptr
-	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(60 * time.Millisecond) {
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(15 * time.Millisecond) {
 		if hwnd = findWindow(title); hwnd != 0 {
 			break
+		}
+		// The browser puts its window at the screen's corner as soon as it exists, before the page has
+		// loaded. Send it out of sight until it has been sized and centred.
+		for h, t := range browserWindows() {
+			if _, old := known[h]; !old && strings.Contains(t, "127.0.0.1") {
+				pSetWindowPos.Call(h, 0, uintptr(0xFFFFB1E0), uintptr(0xFFFFB1E0), 0, 0, swpNoSize|swpNoZOrder|swpNoActivate)
+			}
 		}
 	}
 	if hwnd == 0 {

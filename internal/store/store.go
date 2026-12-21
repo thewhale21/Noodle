@@ -70,6 +70,7 @@ type Config struct {
 	HoldDuringCalendarEvents bool       `json:"holdDuringCalendarEvents"` // not supported on Windows, kept so shared configs round-trip
 	Focus                    string     `json:"focus"`
 	CheckUpdates             bool       `json:"checkUpdates"` // look for a new version on GitHub once a day
+	KeepWarm                 bool       `json:"keepWarm"`     // keep the card's browser running in the background so cards open instantly (uses memory)
 }
 
 func DefaultConfig() Config {

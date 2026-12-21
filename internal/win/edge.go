@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -25,9 +26,22 @@ type EdgeWindow struct {
 	Profile string // --user-data-dir
 	Debug   func(string)
 
-	mu   sync.Mutex
-	hwnd uintptr
-	proc syscall.Handle
+	mu         sync.Mutex
+	hwnd       uintptr
+	proc       syscall.Handle
+	geom       cardhost.Geometry // what the clip is cut to, re-applied if the browser wipes it
+	clipD      bool
+	want       rect  // the bounding box our clip should have, in window coordinates
+	anim       int32 // >0 while the frame is following the card
+	animGen    int32
+	exiting    bool
+	exitFrom   rect
+	closing    chan struct{}
+	parked     bool    // out of sight, waiting for the next card
+	fastOK     bool    // the extras below were measured, so a resize can be done in one step
+	ncW, ncH   int32   // browser window size minus its page area
+	offX, offY int32   // where the browser window sits inside the host
+	host       uintptr // the frameless window the browser window sits inside, when that worked
 }
 
 func (w *EdgeWindow) debug(f string, a ...any) {
@@ -43,7 +57,10 @@ func (w *EdgeWindow) args(url string, g cardhost.Geometry) string {
 		fmt.Sprintf("--window-size=%d,%d", int(g.W), int(g.H)+40),
 		"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
 		"--disable-background-mode", "--disable-session-crashed-bubble", "--hide-crash-restore-bubble",
-		"--disable-features=Translate,msEdgeSidebarV2,msEdgeSplitWindow,EdgeShoppingAssistant",
+		"--disable-features=Translate,msEdgeSidebarV2,msEdgeSplitWindow,EdgeShoppingAssistant,CalculateNativeWinOcclusion",
+		// Software drawing. Needed, not just for looks: with the GPU path the page doesn't follow the
+		// window when it is resized inside the card frame, and the card never shows.
+		"--disable-gpu", "--disable-gpu-compositing",
 		"--autoplay-policy=no-user-gesture-required",
 	}
 	return `"` + w.Browser + `" ` + strings.Join(flags, " ")
@@ -54,11 +71,21 @@ func (w *EdgeWindow) Open(url, title string, g cardhost.Geometry) error {
 		return errors.New("no browser found for the card window")
 	}
 	_ = os.MkdirAll(w.Profile, 0o755)
+	w.mu.Lock()
+	prev := w.closing
+	w.mu.Unlock()
+	if prev != nil { // the last card's browser is still shutting down
+		select {
+		case <-prev:
+		case <-time.After(4 * time.Second):
+		}
+	}
 
+	known := browserWindows() // so the new one can be told apart from any the person already has open
 	si := new(syscall.StartupInfo)
 	si.Cb = uint32(unsafe.Sizeof(*si))
 	si.Flags = syscall.STARTF_USESHOWWINDOW
-	si.ShowWindow = swShowMinNoActive // start minimised and don't activate: no focus flash
+	si.ShowWindow = swHide // start hidden: no taskbar button or window flashing up before we take it over
 	pi := new(syscall.ProcessInformation)
 	cl, _ := syscall.UTF16FromString(w.args(url, g))
 	if err := syscall.CreateProcess(nil, &cl[0], nil, nil, false, 0, nil, nil, si, pi); err != nil {
@@ -66,10 +93,23 @@ func (w *EdgeWindow) Open(url, title string, g cardhost.Geometry) error {
 	}
 	syscall.CloseHandle(pi.Thread)
 
+	t0 := time.Now()
 	var hwnd uintptr
-	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(60 * time.Millisecond) {
+	parked := false
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(15 * time.Millisecond) {
 		if hwnd = findWindow(title); hwnd != 0 {
 			break
+		}
+		// The browser shows its window at the screen's corner as soon as it exists, before the page (and so
+		// the title we search for) has loaded. Send ours out of sight the moment it appears.
+		for h, t := range browserWindows() {
+			if _, old := known[h]; !old && (strings.Contains(t, "127.0.0.1") || strings.Contains(t, "Noodle")) {
+				pSetWindowPos.Call(h, 0, uintptr(0xFFFFB1E0), uintptr(0xFFFFB1E0), 0, 0, swpNoSize|swpNoZOrder|swpNoActivate)
+				if !parked {
+					parked = true
+					w.debug("card: early window %q sent off screen after %dms", t, time.Since(t0).Milliseconds())
+				}
+			}
 		}
 	}
 	if hwnd == 0 {
@@ -78,6 +118,7 @@ func (w *EdgeWindow) Open(url, title string, g cardhost.Geometry) error {
 		return errors.New("the card window never appeared")
 	}
 
+	w.debug("card: browser window found after %dms", time.Since(t0).Milliseconds())
 	w.mu.Lock()
 	w.hwnd, w.proc = hwnd, pi.Process
 	w.mu.Unlock()
@@ -87,6 +128,13 @@ func (w *EdgeWindow) Open(url, title string, g cardhost.Geometry) error {
 	ex, _, _ := pGetWindowLongPtrW.Call(hwnd, gwlExStyleIdx)
 	ex = (ex | wsExNoActivate | wsExToolWindow) &^ wsExAppWindow
 	pSetWindowLongPtrW.Call(hwnd, gwlExStyleIdx, ex)
+
+	if w.tryEmbed(hwnd, g) {
+		w.debug("card window up (framed) after %dms: %s", time.Since(t0).Milliseconds(), title)
+		go w.keepPlaced(hwnd)
+		go w.debugShots(hwnd)
+		return nil
+	}
 
 	// A first guess at the outer size (page area plus title bar and borders), at the right corner. Fit corrects it.
 	scale := dpiScale(hwnd)
@@ -108,6 +156,8 @@ func (w *EdgeWindow) Open(url, title string, g cardhost.Geometry) error {
 	time.Sleep(120 * time.Millisecond)
 	w.Fit(g)
 	w.debug("card window up: %s", title)
+	go w.keepClipped(hwnd)
+	go w.debugShots(hwnd)
 	return nil
 }
 
@@ -116,12 +166,19 @@ func (w *EdgeWindow) Open(url, title string, g cardhost.Geometry) error {
 // page widget rather than guessed, since it differs with the Windows version and scale.
 func (w *EdgeWindow) Fit(g cardhost.Geometry) {
 	w.mu.Lock()
-	hwnd := w.hwnd
+	hwnd, host := w.hwnd, w.host
 	w.mu.Unlock()
 	if hwnd == 0 {
 		return
 	}
+	if host != 0 {
+		w.place(g, false)
+		return
+	}
 	scale := dpiScale(hwnd)
+	w.mu.Lock()
+	w.geom, w.clipD = g, true
+	w.mu.Unlock()
 	defer w.clip(hwnd, g, scale)
 	wantW, wantH := int32(math.Round(g.W*scale)), int32(math.Round(g.H*scale))
 	for pass := 0; pass < 3; pass++ {
@@ -155,12 +212,9 @@ func (w *EdgeWindow) clip(hwnd uintptr, g cardhost.Geometry, scale float64) {
 	if g.Pad <= 0 || g.W <= 0 {
 		return
 	}
-	findMu.Lock()
-	findResult = 0
-	pEnumChildWindows.Call(hwnd, childCB, 0)
-	page := findResult
-	findMu.Unlock()
+	page := pageWidget(hwnd)
 	if page == 0 {
+		w.debug("clip: page widget not found, card keeps its frame")
 		return
 	}
 	// Where the page area sits inside the window, in window coordinates.
@@ -170,14 +224,87 @@ func (w *EdgeWindow) clip(hwnd uintptr, g cardhost.Geometry, scale float64) {
 	pGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&wr)))
 	ox, oy := origin.x-wr.left, origin.y-wr.top
 	pad := int32(math.Round(g.Pad * scale))
-	pw, ph := pageSize(hwnd)
+	var pr rect
+	pGetClientRect.Call(page, uintptr(unsafe.Pointer(&pr)))
+	pw, ph := pr.w(), pr.h()
 	if pw == 0 || ph == 0 {
+		w.debug("clip: page widget has no size")
 		return
 	}
 	d := int32(math.Round(2 * g.Radius * scale))
 	rgn, _, _ := pCreateRoundRectRgn.Call(uintptr(ox+pad), uintptr(oy+pad), uintptr(ox+pw-pad+1), uintptr(oy+ph-pad+1), uintptr(d), uintptr(d))
 	if rgn != 0 {
-		pSetWindowRgn.Call(hwnd, rgn, 1) // the window now owns the region
+		ok, _, _ := pSetWindowRgn.Call(hwnd, rgn, 1) // the window now owns the region
+		w.mu.Lock()
+		w.want = rect{ox + pad, oy + pad, ox + pw - pad + 1, oy + ph - pad + 1}
+		w.mu.Unlock()
+		w.debug("clip: set ok=%d (page %dx%d at %d,%d, pad %d, window %dx%d)", ok, pw, ph, ox, oy, pad, wr.w(), wr.h())
+	}
+}
+
+// keepClipped re-applies the clip whenever the browser has dropped it. Chromium resets a window's region
+// when it handles size and DPI changes, which can happen after we've set ours.
+func (w *EdgeWindow) keepClipped(hwnd uintptr) {
+	probe, _, _ := pCreateRectRgn.Call(0, 0, 0, 0)
+	if probe == 0 {
+		return
+	}
+	defer pDeleteObject.Call(probe)
+	for n := 0; ; n++ {
+		time.Sleep(150 * time.Millisecond)
+		if n > 66 { // after the first ten seconds, a slower beat is plenty
+			time.Sleep(850 * time.Millisecond)
+		}
+		w.mu.Lock()
+		cur, g, ok, want := w.hwnd, w.geom, w.clipD, w.want
+		w.mu.Unlock()
+		if cur != hwnd {
+			return // closed, or a different window has taken over
+		}
+		if r, _, _ := pIsWindow.Call(hwnd); r == 0 {
+			return
+		}
+		if !ok {
+			continue
+		}
+		// Chromium sets a rounded region of its own (the whole window) when it handles a resize, which
+		// replaces ours, so "there is a region" isn't enough: its outline has to be ours.
+		var box rect
+		kind, _, _ := pGetWindowRgn.Call(hwnd, probe)
+		if kind != 0 {
+			pGetRgnBox.Call(probe, uintptr(unsafe.Pointer(&box)))
+		}
+		if kind == 0 || (box.left != want.left || box.top != want.top || box.right < want.right-1 || box.bottom < want.bottom-1) {
+			w.debug("clip: region is %v (wanted %v), setting it again", box, want)
+			w.clip(hwnd, g, dpiScale(hwnd))
+		}
+	}
+}
+
+// debugShots saves a picture of the card window, once it has settled, when a file called "debugshot"
+// sits in Noodle's data folder. The picture and the window's style flags go next to the log.
+func (w *EdgeWindow) debugShots(hwnd uintptr) {
+	dir := filepath.Dir(w.Profile)
+	if _, err := os.Stat(filepath.Join(dir, "debugshot")); err != nil {
+		return
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if r, _, _ := pIsWindow.Call(hwnd); r == 0 {
+		return
+	}
+	ex, _, _ := pGetWindowLongPtrW.Call(hwnd, gwlExStyleIdx)
+	st, _, _ := pGetWindowLongPtrW.Call(hwnd, ^uintptr(15)) // GWL_STYLE (-16)
+	w.debug("shot: style=%#x exstyle=%#x (NOREDIRECTIONBITMAP=%v LAYERED=%v)", st, ex, ex&0x00200000 != 0, ex&0x80000 != 0)
+	w.mu.Lock()
+	shot := w.host
+	w.mu.Unlock()
+	if shot == 0 {
+		shot = hwnd
+	}
+	if err := ShotWindow(shot, filepath.Join(dir, "card-shot.bmp")); err != nil {
+		w.debug("shot failed: %v", err)
+	} else {
+		w.debug("shot saved: card-shot.bmp")
 	}
 }
 
@@ -195,22 +322,35 @@ func (w *EdgeWindow) Alive() bool {
 // Close asks the window to close, and ends the browser if it doesn't.
 func (w *EdgeWindow) Close() {
 	w.mu.Lock()
-	hwnd, proc := w.hwnd, w.proc
-	w.hwnd, w.proc = 0, 0
+	hwnd, proc, host := w.hwnd, w.proc, w.host
+	w.hwnd, w.proc, w.host = 0, 0, 0
 	w.mu.Unlock()
 	if hwnd == 0 {
 		return
 	}
 	pPostMessageW.Call(hwnd, wmClose, 0, 0)
+	done := make(chan struct{})
+	w.mu.Lock()
+	w.closing = done
+	w.mu.Unlock()
 	go func() {
+		defer close(done)
 		for i := 0; i < 40; i++ {
 			if r, _, _ := pIsWindow.Call(hwnd); r == 0 {
 				break
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
-		if r, _, _ := pIsWindow.Call(hwnd); r != 0 && proc != 0 {
-			pTerminateProcess.Call(uintptr(proc), 0)
+		if host != 0 {
+			pPostMessageW.Call(host, wmClose, 0, 0) // the frame goes with the window, not after the browser exits
+		}
+		if proc != 0 {
+			// The window is gone; give the browser a moment to exit, then end it. A lingering one makes the
+			// next card's launch wait on it for seconds. (Its profile is a throw-away.)
+			if ev, _, _ := pWaitForSingleObject.Call(uintptr(proc), 700); ev != 0 {
+				pTerminateProcess.Call(uintptr(proc), 0)
+				pWaitForSingleObject.Call(uintptr(proc), 1500)
+			}
 		}
 		if proc != 0 {
 			syscall.CloseHandle(proc)
@@ -233,13 +373,70 @@ var (
 		}
 		return 1
 	})
-	childCB = syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
+
+	kidMu sync.Mutex
+	kids  []kid
+	kidCB = syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
 		var buf [128]uint16
 		n, _, _ := pGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
-		if syscall.UTF16ToString(buf[:n]) == "Chrome_RenderWidgetHostHWND" {
-			findResult = hwnd
-			return 0
+		var r rect
+		pGetClientRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
+		vis, _, _ := pIsWindowVisible.Call(hwnd)
+		kids = append(kids, kid{hwnd, syscall.UTF16ToString(buf[:n]), int64(r.w()) * int64(r.h()), vis != 0})
+		return 1
+	})
+)
+
+type kid struct {
+	hwnd  uintptr
+	class string
+	area  int64
+	vis   bool
+}
+
+// pageWidget is the child window that shows the web page: Chromium's render widget, or failing that the
+// biggest visible child (builds differ in which windows they create, and one of them always covers the page).
+func pageWidget(hwnd uintptr) uintptr {
+	kidMu.Lock()
+	defer kidMu.Unlock()
+	kids = nil
+	pEnumChildWindows.Call(hwnd, kidCB, 0)
+	var best kid
+	for _, k := range kids {
+		if k.class == "Chrome_RenderWidgetHostHWND" && k.area > 0 {
+			return k.hwnd
 		}
+		if k.vis && k.area > best.area {
+			best = k
+		}
+	}
+	return best.hwnd
+}
+
+// browserWindows lists the browser's visible top-level windows and their titles.
+func browserWindows() map[uintptr]string {
+	bwMu.Lock()
+	defer bwMu.Unlock()
+	bwOut = map[uintptr]string{}
+	pEnumWindows.Call(bwCB, 0)
+	return bwOut
+}
+
+var (
+	bwMu  sync.Mutex
+	bwOut map[uintptr]string
+	bwCB  = syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
+		if v, _, _ := pIsWindowVisible.Call(hwnd); v == 0 {
+			return 1
+		}
+		var cls [64]uint16
+		n, _, _ := pGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&cls[0])), uintptr(len(cls)))
+		if syscall.UTF16ToString(cls[:n]) != "Chrome_WidgetWin_1" {
+			return 1
+		}
+		var buf [256]uint16
+		m, _, _ := pGetWindowTextW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+		bwOut[hwnd] = syscall.UTF16ToString(buf[:m])
 		return 1
 	})
 )
@@ -254,15 +451,12 @@ func findWindow(title string) uintptr {
 
 // pageSize is the size in pixels of the browser's page area inside a window, or 0,0 if it can't be found.
 func pageSize(hwnd uintptr) (int32, int32) {
-	findMu.Lock()
-	defer findMu.Unlock()
-	findResult = 0
-	pEnumChildWindows.Call(hwnd, childCB, 0)
-	if findResult == 0 {
+	page := pageWidget(hwnd)
+	if page == 0 {
 		return 0, 0
 	}
 	var r rect
-	pGetClientRect.Call(findResult, uintptr(unsafe.Pointer(&r)))
+	pGetClientRect.Call(page, uintptr(unsafe.Pointer(&r)))
 	return r.w(), r.h()
 }
 

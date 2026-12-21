@@ -48,6 +48,7 @@ type Host struct {
 	OnAction      func(string) // engine.HandleAction
 	Debug         func(string)
 	AnimationsOff func() bool // Windows' "show animations" setting is off
+	KeepWarm      func() bool // keep the browser window alive between cards, so the next one opens at once
 
 	cardW, cardH, pad float64
 
@@ -55,6 +56,7 @@ type Host struct {
 	visible   bool // a card is up, from Show until Hide
 	launching bool
 	windowUp  bool
+	parked    bool // the window is alive but out of sight, waiting for the next card
 	gen       int
 	pendingJS string
 	geom      Geometry
@@ -115,10 +117,25 @@ func (h *Host) Show(payload map[string]any, position string, inset float64, func
 	switch {
 	case swapping:
 		h.Srv.Push(js)
+	case h.parked && !h.launching && h.Win.Alive():
+		// The browser is already running, out of sight: put the new card in, then bring it forward.
+		h.parked = false
+		h.windowUp = true
+		h.geom = g
+		h.cardNow = h.cardH
+		h.gen++
+		h.Srv.Push(js)
+		go func() {
+			time.Sleep(80 * time.Millisecond) // let the page draw the new card before it is shown
+			if x, ok := h.Win.(interface{ Unpark(Geometry) }); ok {
+				x.Unpark(g)
+			}
+		}()
 	case h.launching: // still opening: the newest card is the one to show once it's up
 		h.pendingJS = js
 	default:
 		h.closeLocked() // a card that was leaving may still have its window: that one is done
+		h.dropParkedLocked()
 		h.launching = true
 		h.pendingJS = js
 		h.geom = g
@@ -198,6 +215,14 @@ func (h *Host) SetSubtitle(text string) {
 	h.Srv.Push("window.setSubtitle(" + string(data) + ")")
 }
 
+// dropParkedLocked closes a window that is waiting out of sight.
+func (h *Host) dropParkedLocked() {
+	if h.parked {
+		h.parked = false
+		h.Win.Close()
+	}
+}
+
 func (h *Host) closeLocked() {
 	if h.windowUp {
 		h.windowUp = false
@@ -212,6 +237,7 @@ func (h *Host) Close() {
 	h.visible = false
 	h.gen++
 	h.closeLocked()
+	h.dropParkedLocked()
 }
 
 // Page handles what the card page posts: start, done, snooze, stop, howto, hover, resize, gone,
@@ -222,12 +248,34 @@ func (h *Host) Page(msg map[string]any) {
 	case "resize":
 		height, _ := msg["height"].(float64)
 		id, _ := msg["id"].(float64)
-		h.resize(height, int(id))
+		ms, _ := msg["ms"].(float64)
+		h.resize(height, int(id), time.Duration(ms*float64(time.Millisecond)))
+	case "exit":
+		kind, _ := msg["kind"].(string)
+		ms, _ := msg["ms"].(float64)
+		id, _ := msg["id"].(float64)
+		ok := false
+		if x, can := h.Win.(interface {
+			Exit(string, time.Duration) bool
+		}); can {
+			ok = x.Exit(kind, time.Duration(ms*float64(time.Millisecond)))
+		}
+		h.Srv.Push(fmt.Sprintf("window.exitAck && window.exitAck(%d, %v)", int(id), ok))
+	case "exitcancel":
+		if x, can := h.Win.(interface{ ExitCancel() }); can {
+			x.ExitCancel()
+		}
 	case "gone":
 		h.debug("card gone")
 		h.mu.Lock()
 		if !h.visible {
-			h.closeLocked()
+			if p, can := h.Win.(interface{ Park() }); can && h.KeepWarm != nil && h.KeepWarm() && h.windowUp {
+				h.windowUp, h.parked = false, true
+				p.Park()
+				h.debug("card window parked, ready for the next one")
+			} else {
+				h.closeLocked()
+			}
 		}
 		h.mu.Unlock()
 	case "hover":
@@ -250,7 +298,7 @@ func (h *Host) Page(msg map[string]any) {
 
 // resize: the card asked for a new height. The window keeps the edge nearest the screen corner fixed so
 // the card grows away from it, then the page is told there's room.
-func (h *Host) resize(height float64, id int) {
+func (h *Host) resize(height float64, id int, over time.Duration) {
 	defer func() {
 		h.Srv.Push(fmt.Sprintf("window.resized && window.resized(%d)", id))
 	}()
@@ -263,6 +311,12 @@ func (h *Host) resize(height float64, id int) {
 	g := h.geom
 	g.H = height + 2*h.pad
 	h.mu.Unlock()
+	if f, ok := h.Win.(interface {
+		FitOver(Geometry, time.Duration)
+	}); ok && over > 0 {
+		f.FitOver(g, over) // the card is about to animate: let the window's frame follow it
+		return
+	}
 	h.Win.Fit(g)
 }
 
@@ -270,6 +324,9 @@ func (h *Host) resize(height float64, id int) {
 func (h *Host) watch() {
 	for range time.Tick(500 * time.Millisecond) {
 		h.mu.Lock()
+		if h.parked && (!h.Win.Alive() || h.KeepWarm == nil || !h.KeepWarm()) {
+			h.dropParkedLocked() // switched off, or the browser went away
+		}
 		gone := h.windowUp && !h.Win.Alive()
 		if gone {
 			h.windowUp = false

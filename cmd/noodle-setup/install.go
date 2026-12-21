@@ -37,9 +37,9 @@ type answers struct {
 	Connect         bool    `json:"connect"`
 
 	// Not from the page.
-	Keep      bool `json:"-"` // update in place: leave settings, start-up choice and hooks exactly as they are
-	WriteConf bool `json:"-"` // write the choices above to config.json
-	Onboarded bool `json:"-"` // the wizard already said hello, so skip the first-launch card
+	Keep      bool `json:"keep"` // update in place: leave settings, start-up choice and hooks exactly as they are
+	WriteConf bool `json:"-"`    // write the choices above to config.json
+	Onboarded bool `json:"-"`    // the wizard already said hello, so skip the first-launch card
 }
 
 func defaultInstallDir() string {

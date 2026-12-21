@@ -27,7 +27,7 @@ import (
 	"noodle/internal/win"
 )
 
-var version = "0.3.0-dev"
+var version = "0.3.1-dev"
 
 func goarch() string { return runtime.GOARCH }
 
@@ -138,6 +138,7 @@ func runApp(openSettings bool) {
 	host := cardhost.New(assets.Resources(), srv, edge)
 	host.Debug = log.Log
 	host.AnimationsOff = func() bool { return !win.AnimationsOn() }
+	host.KeepWarm = func() bool { return st.Config().KeepWarm }
 	eng := engine.New(st, host, engine.Env{IdleSeconds: win.IdleSeconds, OnCall: win.CallInProgress, Debug: log.Log})
 	host.OnAction = eng.HandleAction
 

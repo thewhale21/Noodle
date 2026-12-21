@@ -38,6 +38,7 @@ type patchT struct {
 	HoldDuringCalls  *bool       `json:"holdDuringCalls"`
 	Focus            *string     `json:"focus"`
 	CheckUpdates     *bool       `json:"checkUpdates"`
+	KeepWarm         *bool       `json:"keepWarm"`
 }
 
 func inRange(name string, v, lo, hi float64) error {
@@ -128,6 +129,9 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 	}
 	if p.CheckUpdates != nil {
 		c.CheckUpdates = *p.CheckUpdates
+	}
+	if p.KeepWarm != nil {
+		c.KeepWarm = *p.KeepWarm
 	}
 	if p.HoldDuringCalls != nil {
 		c.HoldDuringCalls = *p.HoldDuringCalls

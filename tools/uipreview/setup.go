@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 
 	"noodle/internal/store"
 	"noodle/internal/webui"
@@ -15,7 +16,7 @@ func registerSetup(srv *webui.Server, st *store.Store, dir string) {
 	}
 	srv.Handle("init", func(json.RawMessage) (any, error) {
 		return map[string]any{
-			"version": "0.3.0", "installDir": `C:\Users\Matthew\AppData\Local\Programs\Noodle`, "existing": false,
+			"version": "0.3.0", "installDir": `C:\Users\Matthew\AppData\Local\Programs\Noodle`, "existing": os.Getenv("EXISTING") == "1",
 			"config": st.Config(), "casts": casts, "hookPath": "~\\.claude\\settings.json", "connected": false,
 		}, nil
 	})

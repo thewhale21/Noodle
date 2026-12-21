@@ -412,17 +412,35 @@
   // ---- Talking to the window ----
   let resizeId = 0;
   const resizeWaiters = {};
-  function requestHeight(h) {
+  // `ms` says the card is about to animate to this height over that long, so the window can follow it.
+  function requestHeight(h, ms) {
     const id = ++resizeId;
     return new Promise((resolve) => {
       resizeWaiters[id] = resolve;
-      send({ action: "resize", height: Math.ceil(h), id });
+      send({ action: "resize", height: Math.ceil(h), id, ms: ms || 0 });
       setTimeout(() => window.resized(id), native ? 150 : 0);
     });
   }
   window.resized = function (id) {
     const r = resizeWaiters[id];
     if (r) { delete resizeWaiters[id]; r(); }
+  };
+
+  // The window's frame does the exit when it can (slide, rise or fade), so no empty white box is left behind
+  // while the card's own pixels move out of it. It answers whether it did; if not, the page animates itself.
+  let exitId = 0;
+  const exitWaiters = {};
+  function hostExit(kind, ms) {
+    const id = ++exitId;
+    return new Promise((resolve) => {
+      exitWaiters[id] = resolve;
+      send({ action: "exit", kind, ms, id });
+      setTimeout(() => window.exitAck(id, false), 400);
+    });
+  }
+  window.exitAck = function (id, ok) {
+    const r = exitWaiters[id];
+    if (r) { delete exitWaiters[id]; r(!!ok); }
   };
 
   // Changes the card's contents with `mutate`, then springs the card to its new height. The window
@@ -437,8 +455,10 @@
     if (Math.abs(h1 - h0) < 0.5) return;
     if (h1 > h0) {
       set(card, { height: `${h0}px` }, "h");
-      await requestHeight(h1);
+      await requestHeight(h1, reduced() ? 0 : M.morph.dur * 1000);
       if (my !== morphSeq) return;
+    } else if (!reduced()) {
+      requestHeight(h1, M.morph.dur * 1000);   // shrinking: the window's frame follows the card up
     }
     if (reduced()) { stopAnim(card, "h"); if (h1 < h0) requestHeight(h1); return; }
     await anim(card, [{ height: `${h0}px` }, { height: `${h1}px` }], M.morph, { key: "h" });
@@ -509,18 +529,25 @@
     if (reason === "snoozed") await (waving || (waving = sayBye()));
     if (my !== flow) return;
     let gone;
-    const from = { transform: now(stage, "transform") };
-    if (reduced()) {
-      gone = anim(stage, [{ opacity: now(stage, "opacity") }, { opacity: 0 }], M.fade, { key: "o", dur: 0.22 });
-    } else if (reason === "ignored") {  // no fuss: it just drifts off
-      const drift = noodled ? "translateY(-10px)" : `translateX(${L.edge === "left" ? -16 : 16}px)`;
-      const soft = { ease: "cubic-bezier(.4, 0, .6, 1)", dur: 0.5 };
-      anim(stage, [from, { transform: drift }], soft, { key: "t" });
-      gone = anim(stage, [{ opacity: now(stage, "opacity") }, { opacity: 0 }], soft, { key: "o" });
-    } else if (noodled) {               // reeled back up under the menu bar
-      gone = anim(stage, [from, { transform: `translateY(${-(L.t + cardHeight() + 60)}px)` }], M.out, { key: "t", dur: 0.34 });
-    } else {                            // back out the way it came
-      gone = anim(stage, [from, { transform: `translateX(${slideDistance()}px)` }], M.out, { key: "t" });
+    const kind = reduced() || reason === "ignored" ? "fade" : noodled ? "up" : "slide";
+    const exitMs = kind === "fade" ? (reduced() ? 220 : 500) : noodled ? 340 : M.out.dur * 1000;
+    if (await hostExit(kind, exitMs)) {
+      if (my !== flow) return;
+      gone = wait(exitMs);
+    } else {
+      const from = { transform: now(stage, "transform") };
+      if (reduced()) {
+        gone = anim(stage, [{ opacity: now(stage, "opacity") }, { opacity: 0 }], M.fade, { key: "o", dur: 0.22 });
+      } else if (reason === "ignored") {  // no fuss: it just drifts off
+        const drift = noodled ? "translateY(-10px)" : `translateX(${L.edge === "left" ? -16 : 16}px)`;
+        const soft = { ease: "cubic-bezier(.4, 0, .6, 1)", dur: 0.5 };
+        anim(stage, [from, { transform: drift }], soft, { key: "t" });
+        gone = anim(stage, [{ opacity: now(stage, "opacity") }, { opacity: 0 }], soft, { key: "o" });
+      } else if (noodled) {               // reeled back up under the menu bar
+        gone = anim(stage, [from, { transform: `translateY(${-(L.t + cardHeight() + 60)}px)` }], M.out, { key: "t", dur: 0.34 });
+      } else {                            // back out the way it came
+        gone = anim(stage, [from, { transform: `translateX(${slideDistance()}px)` }], M.out, { key: "t" });
+      }
     }
     await gone;
     if (my !== flow) return;
@@ -531,6 +558,7 @@
   // A card is already up (the intro, or a card on its way out): swap what's inside in place.
   async function swap(apply) {
     const my = ++flow;
+    send({ action: "exitcancel" });     // a card on its way out is staying after all
     phase = "entering";
     anim(stage, [{ transform: now(stage, "transform") }, { transform: "none" }], M.enter, { key: "t" });
     anim(stage, [{ opacity: now(stage, "opacity") }, { opacity: 1 }], M.fade, { key: "o" });
@@ -883,6 +911,7 @@
     const h1 = cardHeight();
     if (reduced()) { requestHeight(h1); return; }
     card.classList.add("open");
+    requestHeight(h1, M.morph.dur * 1000);   // the window's frame follows the card up as it closes
     anim($("steps"), [{ opacity: 1 }, { opacity: 0 }], M.fade, { key: "o", dur: 0.14 });
     await anim(card, [{ height: `${h0}px` }, { height: `${h1}px` }], M.morph, { key: "h" });
     if (seq !== morphSeq) return;
