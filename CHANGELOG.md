@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- Fix blank setup window on some graphics drivers
+
 ## 0.4.3
 
 - Queue cards asked for while another is up
