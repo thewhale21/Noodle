@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: write   # needed to publish a release when you push a tag like v0.3.0
+  contents: write   # needed to publish a release when you push a tag like v0.3.1
 jobs:
   build:
     runs-on: ubuntu-latest   # Go cross-compiles to Windows, no Windows runner needed
@@ -40,11 +40,25 @@ jobs:
             dist/NoodleSetup.exe.sha256
             dist/NoodleSetup-arm64.exe
             dist/NoodleSetup-arm64.exe.sha256
+      - name: Release notes from CHANGELOG.md (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          # the lines under "## <version>" up to the next "## " heading
+          awk -v v="$V" '$0 == "## " v {f=1; next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then echo "Noodle $V" > notes.md; fi
+          {
+            echo
+            echo "**Install:** download \`NoodleSetup.exe\` below and run it. On an ARM PC use \`NoodleSetup-arm64.exe\`."
+            echo "Already installed? Noodle offers the update itself, or run the installer again and press Update now."
+          } >> notes.md
       - name: Publish release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          name: Noodle ${{ github.ref_name }}
+          body_path: notes.md
+          generate_release_notes: false
           files: |
             dist/NoodleSetup.exe
             dist/NoodleSetup.exe.sha256
