@@ -70,6 +70,7 @@ type Engine struct {
 	lastCard        time.Time            // when any card last opened or closed, so reminders don't stack
 	queue           []string             // cards asked for while another was up: "stretch", "drink" or "posture"
 	drainPending    bool
+	update          *UpdateOffer // the new version being asked about, while its card is up or queued
 	quit            chan struct{}
 }
 
@@ -270,6 +271,8 @@ func (e *Engine) drainQueue() {
 		switch kind {
 		case "stretch":
 			e.show(ManualSubtitle)
+		case "update":
+			e.showUpdate()
 		default:
 			e.showNudge(kind)
 		}
@@ -432,7 +435,13 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 		"steps": steps, "tip": ex.Tip, "expand": c.ExpandSteps,
 		"snoozeMinutes": c.SnoozeMinutes, "announce": c.Announce,
 	}
-	if store.IsNudge(ex.ID) {
+	if ex.ID == UpdateID {
+		for k, v := range updateExtras(e.update) {
+			payload[k] = v
+		}
+		payload["doneToday"], payload["announce"] = 0, false
+		payload["expand"] = false
+	} else if store.IsNudge(ex.ID) {
 		for k, v := range nudgeExtras(ex.ID) {
 			payload[k] = v
 		}
@@ -451,7 +460,7 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 	}
 	e.debug("show %s (%d of %d)", ex.ID, index, total)
 	e.Card.Show(payload, c.Position, c.Inset, "showCard")
-	if payload["expand"] == true {
+	if payload["expand"] == true || ex.ID == UpdateID {
 		e.armDismiss(ReadingSeconds, "ignored")
 	} else {
 		e.armDismiss(WaitSeconds, "ignored")
@@ -585,9 +594,13 @@ func (e *Engine) finish(outcome string) {
 	e.current = nil
 	e.started, e.hovering = false, false
 	e.cancelDismiss()
-	e.Store.Log(ex.ID, outcome)
+	if ex.ID != UpdateID {
+		e.Store.Log(ex.ID, outcome)
+	}
 	e.lastCard = time.Now()
-	if store.IsNudge(ex.ID) {
+	if ex.ID == UpdateID {
+		e.updateFinished(outcome)
+	} else if store.IsNudge(ex.ID) {
 		e.nudgeFinished(ex.ID, outcome)
 	} else if outcome == "snoozed" {
 		snooze := secs(e.Store.Config().SnoozeMinutes * 60)

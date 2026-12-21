@@ -477,3 +477,69 @@ func TestCardsAskedForWhileOneIsUpQueueBehindIt(t *testing.T) {
 		t.Fatalf("queue should be empty, got %d shows", fc.nShows())
 	}
 }
+
+func TestUpdateCardInstallsOnUpdateNow(t *testing.T) {
+	e, fc, st := setup(t, nil)
+	UpdateInstallDelay = 10 * time.Millisecond
+	installed := make(chan bool, 1)
+	if !e.ShowUpdate(UpdateOffer{Version: "9.9.9", Current: "1.0.0", Notes: []string{"Shiny"}, Install: func() { installed <- true }}) {
+		t.Fatal("update card refused")
+	}
+	if fc.nShows() != 1 {
+		t.Fatalf("shows %d", fc.nShows())
+	}
+	p := fc.shows[0]
+	if p["kind"] != "update" || p["primaryLabel"] != "Update now" || p["name"] != "Update ready" || p["figureSVG"] != "<svg id=wave/>" {
+		t.Fatalf("payload %v", p)
+	}
+	e.HandleAction("done")
+	select {
+	case <-installed:
+	case <-time.After(time.Second):
+		t.Fatal("Update now didn't install")
+	}
+	if st.DoneToday() != 0 {
+		t.Fatal("the update card counted as a stretch")
+	}
+}
+
+func TestUpdateCardSnoozeAndIgnoreCallLater(t *testing.T) {
+	for _, tc := range []struct{ action, want string }{{"snooze", "snoozed"}, {"window-closed", "closed"}} {
+		e, _, st := setup(t, nil)
+		got := make(chan string, 1)
+		installed := false
+		e.ShowUpdate(UpdateOffer{Version: "9.9.9", Current: "1.0.0", Install: func() { installed = true }, Later: func(o string) { got <- o }})
+		e.HandleAction(tc.action)
+		select {
+		case o := <-got:
+			if o != tc.want {
+				t.Fatalf("%s: outcome %q, want %q", tc.action, o, tc.want)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("%s: Later not called", tc.action)
+		}
+		if installed || st.State().NextAllowed != nil {
+			t.Fatalf("%s: installed=%v, or it pushed the stretch cooldown", tc.action, installed)
+		}
+	}
+}
+
+func TestUpdateCardQueuesBehindACardAndWaitsOutPause(t *testing.T) {
+	e, fc, _ := setup(t, nil)
+	QueueGap = 20 * time.Millisecond
+	e.HandleEvent("show")
+	if !e.ShowUpdate(UpdateOffer{Version: "9.9.9", Current: "1.0.0"}) || fc.nShows() != 1 {
+		t.Fatalf("should queue behind the stretch, shows=%d", fc.nShows())
+	}
+	e.HandleAction("done")
+	waitFor(t, "the update card", func() bool { return fc.nShows() == 2 })
+	if fc.shows[1]["kind"] != "update" {
+		t.Fatalf("second card %v", fc.shows[1]["kind"])
+	}
+	e.HandleAction("snooze")
+	until := time.Now().Add(time.Hour)
+	e.Pause(&until)
+	if e.ShowUpdate(UpdateOffer{Version: "9.9.9", Current: "1.0.0"}) {
+		t.Fatal("shown while paused")
+	}
+}

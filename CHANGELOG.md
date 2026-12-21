@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- An update now pops up as a character card with Update now and Snooze (4 hours). It waits while paused, in quiet hours or on a call.
+- The intro card offers every focus area, not just neck and hips.
+- The eight original exercises now have their own animated figures for every character.
+
 ## 0.5.0
 
 - New focus areas, six exercises each: Tight shoulders, Stiff back, Sore wrists, Tired eyes and Heavy legs, alongside Tech neck and Tight hips. Pick one in Settings or in the setup wizard to target it.

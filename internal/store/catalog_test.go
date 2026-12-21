@@ -62,20 +62,15 @@ func TestCatalogue(t *testing.T) {
 	}
 }
 
-// The original eight exercises only have figures for some characters (the rest show the idle figure); every
-// exercise added since has one for each character.
+// Every exercise has its own figure for each character.
 func TestNewExercisesHaveEveryFigure(t *testing.T) {
 	st, err := New(t.TempDir(), assets.Resources())
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := map[string]bool{"chin-tuck": true, "doorway": true, "scap": true, "walk": true, "t-ext": true, "hip-flexor": true, "neck-side": true, "calf-raise": true}
 	res := assets.Resources()
 	for _, c := range Casts {
 		for _, e := range st.Exercises {
-			if old[e.ID] {
-				continue
-			}
 			if _, err := fs.Stat(res, "figures/"+string(c)+"/"+e.ID+".svg"); err != nil {
 				t.Errorf("missing figure for %s / %s", c, e.ID)
 			}

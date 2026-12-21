@@ -6,9 +6,12 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
+	"sync"
 	"time"
 
 	"noodle/internal/assets"
+	"noodle/internal/engine"
 	"noodle/internal/settingsapi"
 	"noodle/internal/store"
 	"noodle/internal/update"
@@ -137,12 +140,85 @@ func (a *app) updateLoop() {
 	}
 }
 
-// offerUpdate asks once per new version: Yes installs it, No ignores that version.
+// How long Snooze on the update card holds it back, and how soon to try again when it couldn't be shown
+// (paused, quiet hours, on a call).
+var offerMu sync.Mutex // guards app.offered, which timers and the card callbacks both touch
+
+var (
+	updateSnooze = 4 * time.Hour
+	updateRetry  = 15 * time.Minute
+)
+
+// offerUpdate lets the character say a new version is out: Update now installs it, Snooze asks again in a
+// few hours. Closing it or letting it time out asks again at the next daily check. If no browser is
+// available to draw the card it falls back to a plain Yes/No box.
 func (a *app) offerUpdate(r *update.Release) {
+	offerMu.Lock()
 	if a.offered == r.Version {
+		offerMu.Unlock()
 		return
 	}
+	offerMu.Unlock()
+	if a.st.State().SkippedVersion == r.Version {
+		return
+	}
+	if _, err := win.FindBrowser(); err != nil {
+		a.offerUpdateDialog(r)
+		return
+	}
+	shown := a.eng.ShowUpdate(engine.UpdateOffer{
+		Version: r.Version, Current: version, Notes: releaseNotes(r.Notes),
+		Install: func() {
+			if err := a.upd.InstallLatest(context.Background()); err != nil {
+				a.log.Log("update failed: " + err.Error())
+				win.Error("Noodle", "Couldn't update:\n\n"+err.Error())
+			}
+		},
+		Later: func(outcome string) {
+			offerMu.Lock()
+			a.offered = "" // the next daily check asks again
+			offerMu.Unlock()
+			if outcome == "snoozed" {
+				time.AfterFunc(updateSnooze, func() { a.offerUpdate(r) })
+			}
+		},
+	})
+	if !shown {
+		time.AfterFunc(updateRetry, func() { a.offerUpdate(r) })
+		return
+	}
+	offerMu.Lock()
 	a.offered = r.Version
+	offerMu.Unlock()
+}
+
+// releaseNotes turns a release's markdown bullets into a few short lines for the card.
+func releaseNotes(md string) []string {
+	var out []string
+	for _, l := range strings.Split(md, "\n") {
+		l = strings.TrimSpace(l)
+		if !strings.HasPrefix(l, "- ") && !strings.HasPrefix(l, "* ") {
+			continue
+		}
+		l = strings.TrimSpace(l[2:])
+		if r := []rune(l); len(r) > 150 {
+			l = string(r[:147]) + "…"
+		}
+		if l != "" {
+			out = append(out, l)
+		}
+		if len(out) == 4 {
+			break
+		}
+	}
+	return out
+}
+
+// offerUpdateDialog is the plain fallback: Yes installs it, No ignores that version.
+func (a *app) offerUpdateDialog(r *update.Release) {
+	offerMu.Lock()
+	a.offered = r.Version
+	offerMu.Unlock()
 	if win.Confirm("Noodle update",
 		fmt.Sprintf("Noodle %s is available. You have %s.\n\nUpdate now? Your settings are kept and it only takes a few seconds.\n\n"+
 			"Choose No to ignore this version. You can still update any time from Settings > General.", r.Version, version)) {

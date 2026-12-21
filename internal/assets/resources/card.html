@@ -39,7 +39,7 @@
      { action: "resize", height, id }    card height in pt, Swift resizes the window and acks
      { action: "gone" }                  exit finished, Swift orders the window out
      { action: "welcome-close" | "welcome-try" }
-     { action: "focus", value }          picked neck, hips, or all in the intro
+     { action: "focus", value }          picked a focus area (neck, shoulders, back, wrists, eyes, hips, legs or all) in the intro
   )
 
   All motion happens in here on one clock. The window sits still (sized to the card plus margin) and
@@ -188,10 +188,10 @@
   .setup { display: none; border-top: 1px solid var(--line); padding: 12px 16px 16px 14px; }
   .card.welcome.setup-open .setup { display: block; }
   .pick { display: none; border-top: 1px solid var(--line); padding: 12px 14px 14px; }
-  .card.welcome.pick-open .pick { display: flex; flex-direction: column; gap: 6px; }
+  .card.welcome.pick-open .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .pick button {
     font: inherit; text-align: left; display: flex; gap: 10px; align-items: flex-start; width: 100%;
-    padding: 9px 11px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+    padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); min-width: 0;
     transition: background-color .15s ease, border-color .2s ease, transform .16s var(--pop-ease);
   }
   .pick button:hover { background: var(--tile); }
@@ -305,7 +305,7 @@
           <ul id="setupList"></ul>
         </section>
         <section class="steps" id="steps" aria-label="How to do it">
-          <h2>How to do it</h2>
+          <h2 id="stepsHead">How to do it</h2>
           <ol id="stepList"></ol>
           <div class="tip" id="tip"><strong>Watch out.</strong> <span id="tipText"></span></div>
           <div class="safety">Keep it gentle. Stop if anything hurts, tingles, or feels sharp.</div>
@@ -744,7 +744,7 @@
     celebrating = waving = null;
     nudged = interacted = hovering = false;
     ex = { state: "ready", kind: p.kind || "", tag: p.tag || "", duration: p.durationSeconds || 0, doneToday: p.doneToday || 0,
-           snooze: p.snoozeMinutes || 10, wave: p.waveSVG || "", peek: false, nudgeAfter: p.nudgeAfter };
+           snooze: p.snoozeMinutes || 10, bye: p.byeText || "", howLabel: p.howLabel || "How to", wave: p.waveSVG || "", peek: false, nudgeAfter: p.nudgeAfter };
     card.classList.remove("stopped", "welcome", "setup-open", "pick-open", "running", "finished", "open");
     $("name").textContent = p.name || "";
     $("instruction").textContent = p.instruction || "";
@@ -767,7 +767,8 @@
     $("tipText").textContent = p.tip || "";
     $("tip").style.display = p.tip ? "" : "none";
     $("howto").style.visibility = steps.length ? "visible" : "hidden";
-    $("howtoLabel").textContent = "How to";
+    $("howtoLabel").textContent = ex.howLabel;
+    $("stepsHead").textContent = ex.kind === "update" ? "What's new" : "How to do it";
     const open = !!p.expand && steps.length > 0;
     card.classList.toggle("open", open);
     $("howto").setAttribute("aria-expanded", open);
@@ -856,7 +857,9 @@
     anim(bar, [{ transform: now(bar, "transform") }, { transform: "scaleX(1)" }], M.morph, { key: "fill" });
     anim(progress, [{ opacity: now(progress, "opacity") }, { opacity: 1 }], M.fade, { key: "o" });
     const n = ex.doneToday + 1;
-    if (ex.kind) {
+    if (ex.kind === "update") {
+      showNote(CHECK, "Updating. Back in a few seconds.");
+    } else if (ex.kind) {
       const first = n === 1;
       showNote(CHECK, ex.kind === "drink" ? (first ? "Lovely. First drink today." : `Lovely. That's ${n} today.`) : (first ? "Nice. First check today." : `Nice. That's ${n} today.`));
       rollMeta(`${ex.tag} · ${n} today`);
@@ -869,7 +872,7 @@
   }
 
   async function sayBye() {
-    showNote(CLOCK, `See you in ${Math.round(ex.snooze)} min.`);
+    showNote(CLOCK, ex.bye || `See you in ${Math.round(ex.snooze)} min.`);
     if (ex.wave) swapFigure(ex.wave);
     await wait(950);
   }
@@ -899,7 +902,7 @@
   async function setOpen(open, fromUser) {
     if (card.classList.contains("open") === open) return;
     $("howto").setAttribute("aria-expanded", open);
-    morphLabel($("howtoLabel"), open ? "Hide steps" : "How to");
+    morphLabel($("howtoLabel"), open ? "Hide steps" : ex.howLabel);
     if (fromUser) { interacted = true; clearTimeout(nudgeTimer); }
     if (open && fromUser) send({ action: "howto" });
     const items = [...$("stepList").children, $("tip"), $("steps").querySelector(".safety")];
@@ -959,9 +962,14 @@
   const TICK = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--tile)"/><path d="M5.5 9.2 L7.8 11.4 L12.5 6.6" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   $("setupList").innerHTML = SETUP.map(([b, t]) => `<li>${TICK}<span><b>${b}</b> ${t}</span></li>`).join("");
   const FOCUS = [
-    ["neck", "Tech neck", "Head drifting forward, shoulders rounding in. More chin tucks, neck and upper back."],
-    ["hips", "Tight hips", "Anterior pelvic tilt, the arched low back from sitting all day. More hip and leg work."],
-    ["all", "General stiffness", "A bit of everything. Every move in the set."],
+    ["neck", "Tech neck", "Head forward, rounded shoulders"],
+    ["shoulders", "Tight shoulders", "Shoulders, arms and chest"],
+    ["back", "Stiff back", "Spine, sides and upper back"],
+    ["wrists", "Sore wrists", "Wrists, hands and forearms"],
+    ["eyes", "Tired eyes", "Screen strain and focus"],
+    ["hips", "Tight hips", "Hips, glutes and posture"],
+    ["legs", "Heavy legs", "Legs, ankles and circulation"],
+    ["all", "Everything", "A bit of every stretch"],
   ];
   let wStep = 0, focus = "all", who = { name: "Toni", fullName: "Toni the Rigatoni" }, stepping = false;
 
@@ -1003,7 +1011,7 @@
     clearTimeout(nudgeTimer);
     card.classList.remove("stopped", "open", "running", "finished", "announcing");
     card.classList.add("welcome");
-    focus = ["neck", "hips", "all"].includes(p.focus) ? p.focus : "all";
+    focus = FOCUS.some((f) => f[0] === p.focus) ? p.focus : "all";
     who = { name: p.name || "Toni", fullName: p.fullName || "Toni the Rigatoni" };
     setFigure(p);
     setPeek("");
