@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- New Drink and Posture reminders. Each has its own switch and interval under Settings, and the setup wizard has a new “Drink and posture” step. Both are off until you turn them on.
+- Every character has a matching drink and sit-tall figure, and the card counts your drinks and posture checks for the day.
+- The character pickers show names as “Sammy” with “Spaghetti” underneath, as in the original.
+
 ## 0.3.2
 
 - Stop tracking build outputs

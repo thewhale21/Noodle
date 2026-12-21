@@ -71,6 +71,31 @@ type Config struct {
 	Focus                    string     `json:"focus"`
 	CheckUpdates             bool       `json:"checkUpdates"` // look for a new version on GitHub once a day
 	KeepWarm                 bool       `json:"keepWarm"`     // keep the card's browser running in the background so cards open instantly (uses memory)
+	Drink                    Nudge      `json:"drink"`        // "have a drink" reminder, on its own interval
+	Posture                  Nudge      `json:"posture"`      // "check your posture" reminder, on its own interval
+}
+
+// Nudge is a small recurring reminder that sits next to the stretches.
+type Nudge struct {
+	Enabled      bool    `json:"enabled"`
+	EveryMinutes float64 `json:"everyMinutes"`
+}
+
+// Nudge ids: they are also the exercise ids in the log.
+const (
+	NudgeDrink   = "drink"
+	NudgePosture = "posture"
+)
+
+// IsNudge reports whether an exercise id belongs to a drink or posture reminder rather than a stretch.
+func IsNudge(id string) bool { return id == NudgeDrink || id == NudgePosture }
+
+// NudgeFor returns the settings of one nudge kind.
+func (c Config) NudgeFor(kind string) Nudge {
+	if kind == NudgeDrink {
+		return c.Drink
+	}
+	return c.Posture
 }
 
 func DefaultConfig() Config {
@@ -79,6 +104,8 @@ func DefaultConfig() Config {
 		Position: "top-right", Inset: 16,
 		QuietHours: QuietHours{Start: "22:00", End: "07:00"},
 		Character:  "rigatoni", Entrance: "card", HoldDuringCalls: true, Focus: string(FocusAll), CheckUpdates: true,
+		Drink:   Nudge{Enabled: false, EveryMinutes: 45},
+		Posture: Nudge{Enabled: false, EveryMinutes: 30},
 	}
 }
 
@@ -324,7 +351,15 @@ func (s *Store) Log(exercise, outcome string) {
 	s.Debug("log " + exercise + " " + outcome)
 }
 
-func (s *Store) DoneToday() int {
+// DoneToday is how many stretches were finished today. Drinks and posture checks have their own counts.
+func (s *Store) DoneToday() int { return s.countToday(func(id string) bool { return !IsNudge(id) }) }
+
+// CountToday is how many times one reminder kind (NudgeDrink or NudgePosture) was marked done today.
+func (s *Store) CountToday(kind string) int {
+	return s.countToday(func(id string) bool { return id == kind })
+}
+
+func (s *Store) countToday(match func(id string) bool) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f, err := os.Open(s.logPath())
@@ -337,10 +372,11 @@ func (s *Store) DoneToday() int {
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		var l struct {
-			TS      string `json:"ts"`
-			Outcome string `json:"outcome"`
+			TS       string `json:"ts"`
+			Exercise string `json:"exercise"`
+			Outcome  string `json:"outcome"`
 		}
-		if json.Unmarshal(sc.Bytes(), &l) != nil || l.Outcome != "done" {
+		if json.Unmarshal(sc.Bytes(), &l) != nil || l.Outcome != "done" || !match(l.Exercise) {
 			continue
 		}
 		t, err := time.Parse(time.RFC3339, l.TS)

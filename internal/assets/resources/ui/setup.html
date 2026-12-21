@@ -106,11 +106,17 @@ const FOCUS = [
   { id: "all", title: "Everything", d: "A bit of each", icon: "all" },
 ];
 const INTERVALS = [15, 20, 30, 45, 60, 90];
+const NUDGE_IV = [20, 30, 45, 60, 90];
+const nudgeRows = (k, label, hint) => {
+  const n = A[k];
+  return sw(k, n.enabled, label, hint) + (n.enabled ? `<div class="sub" style="padding:2px 16px 14px"><div class="chips" role="radiogroup" aria-label="${label} interval">${NUDGE_IV.map(v => `<button class="chip" role="radio" aria-checked="${n.everyMinutes === v}" data-nv="${k}:${v}" data-k="${k}-${v}">${minLabel(v)}</button>`).join("")}</div></div>` : "");
+};
 const STEPS = [
   { id: "welcome", label: "Welcome", pose: "wave" },
   { id: "rhythm", label: "Your rhythm", pose: "idle" },
   { id: "day", label: "Your day", pose: "idle" },
   { id: "focus", label: "Your stretches", pose: "walk" },
+  { id: "extras", label: "Drink and posture", pose: "drink" },
   { id: "finish", label: "Finish up", pose: "idle" },
 ];
 const SAY = {
@@ -119,6 +125,7 @@ const SAY = {
   rhythm: "How often should I <b>tap you on the shoulder</b>?",
   day: "I'll stay out of the way when you need me to.",
   focus: "Tell me what's <b>stiff</b>.",
+  extras: "Fancy a <b>sip</b> and a <b>sit-up</b> reminder too?",
   finish: "Nearly there. One last look.",
   installing: "Setting things up…",
   done: "All set! <b>See you soon.</b>",
@@ -132,6 +139,7 @@ let quick = false, step = 0, view = "step", back = false, progress = null, poll 
 const keyOf = () => view !== "step" ? view : quick ? "update" : STEPS[step].id;
 const hashStep = (location.hash.match(/step=(\w+)/) || [])[1];
 
+const castTag = k => { const r = (k.fullName || "").slice((k.name || "").length).trim().replace(/^the\s+/i, ""); return r ? `<div class="d">“${esc(r)}”</div>` : ""; };
 const castName = id => (I.casts.find(c => c.id === id) || {}).name || "Toni";
 const verb = () => I.existing ? "Update" : "Install";
 
@@ -145,6 +153,8 @@ async function boot() {
     hold: c.holdDuringCalls, announce: c.announce,
     focus: c.focus === "custom" ? "all" : c.focus, character: c.character,
     atLogin: true, startMenu: true, connect: c.mode === "claude" && !I.connected,
+    drink: { enabled: c.drink.enabled, everyMinutes: c.drink.everyMinutes },
+    posture: { enabled: c.posture.enabled, everyMinutes: c.posture.everyMinutes },
   };
   if (hashStep) { const i = STEPS.findIndex(s => s.id === hashStep); if (i >= 0) step = i; if (hashStep === "done") view = "done"; if (hashStep === "installing") { view = "installing"; progress = { steps: [{ id: "a", label: "Closing any running Noodle", state: "done" }, { id: "b", label: "Copying Noodle", state: "active" }, { id: "c", label: "Saving your choices", state: "pending" }, { id: "d", label: "Start menu and sign-in", state: "pending" }, { id: "e", label: "Starting Noodle", state: "pending" }] }; } }
   render();
@@ -258,7 +268,19 @@ const VIEWS = {
       <p class="lead">I'll pick stretches to match.</p>
       <div class="grid3" role="radiogroup" aria-label="Focus">${FOCUS.map(f => `<button class="pick" role="radio" aria-checked="${A.focus === f.id}" data-focus="${f.id}" data-k="f-${f.id}"><div class="ic">${ICONS[f.icon]}</div><div class="t">${f.title}</div><div class="d">${f.d}</div></button>`).join("")}</div>
       <div class="sect"><h2>Choose your stretch buddy</h2></div>
-      <div class="grid5" role="radiogroup" aria-label="Stretch buddy">${I.casts.map(k => `<button class="pick sm" role="radio" aria-checked="${A.character === k.id}" data-char="${k.id}" data-k="c-${k.id}"><div class="tile">${fig(k.id, "idle", 46)}</div><div class="t">${esc(k.name)}</div></button>`).join("")}</div>`,
+      <div class="grid5" role="radiogroup" aria-label="Stretch buddy">${I.casts.map(k => `<button class="pick sm" role="radio" aria-checked="${A.character === k.id}" data-char="${k.id}" data-k="c-${k.id}"><div class="tile">${fig(k.id, "idle", 46)}</div><div class="t">${esc(k.name)}</div>${castTag(k)}</button>`).join("")}</div>`,
+      bar: nav() };
+  },
+
+  extras() {
+    return { html: `
+      <h1>Anything else to remind you about?</h1>
+      <p class="lead">Two small extras. Both are optional, and you can change them any time in Settings.</p>
+      <div class="group">
+        ${nudgeRows("drink", "Remind me to drink", "A friendly nudge to drink some water.")}
+        ${nudgeRows("posture", "Remind me to check my posture", "A quick “sit tall” check with a few pointers.")}
+      </div>
+      <p class="small faint" style="margin-top:12px">They have their own timing, and stay quiet when you do: on calls, in quiet hours, and while paused.</p>`,
       bar: nav() };
   },
 
@@ -279,7 +301,7 @@ const VIEWS = {
       <div class="sect"><h3>Your setup</h3></div>
       <div class="card pad"><dl class="sum" style="margin:0">
         <dt>Reminders</dt><dd>${esc(when)}</dd><dt>Focus</dt><dd>${f ? f.title : "Everything"} with ${esc(castName(A.character))}</dd>
-        <dt>Keeps quiet</dt><dd>${[A.hold ? "during calls" : "", A.quietEnabled ? A.quietStart + " to " + A.quietEnd : ""].filter(Boolean).join(", ") || "never"}</dd></dl></div>`,
+        <dt>Extras</dt><dd>${[A.drink.enabled ? "drink every " + minLabel(A.drink.everyMinutes) : "", A.posture.enabled ? "posture every " + minLabel(A.posture.everyMinutes) : ""].filter(Boolean).join(", ") || "none"}</dd><dt>Keeps quiet</dt><dd>${[A.hold ? "during calls" : "", A.quietEnabled ? A.quietStart + " to " + A.quietEnd : ""].filter(Boolean).join(", ") || "never"}</dd></dl></div>`,
       bar: nav(true, I.existing ? "Update Noodle" : "Install Noodle"), after: () => { if (A.connect && plan === null) loadPlan(); } };
   },
 
@@ -352,12 +374,14 @@ document.addEventListener("click", async e => {
   else if (d.nav === "finishclose") { api("finish").catch(() => {}); }
   else if (d.mode) { A.mode = d.mode; A.connect = d.mode === "claude"; plan = null; rerender(); }
   else if (d.iv) { A.cooldownMinutes = Number(d.iv); rerender(); }
+  else if (d.nv) { const [k, v] = d.nv.split(":"); A[k].everyMinutes = Number(v); rerender(); }
   else if (d.focus) { A.focus = d.focus; rerender(); }
   else if (d.char) { A.character = d.char; setPose(STEPS[step].pose); rerender(); }
   else if (d.sw) {
     const on = t.getAttribute("aria-checked") !== "true";
     const m = { hold: "hold", quiet: "quietEnabled", announce: "announce", atLogin: "atLogin", startMenu: "startMenu", connect: "connect" };
-    A[m[d.sw]] = on; if (d.sw === "connect") plan = null; rerender();
+    if (d.sw === "drink" || d.sw === "posture") A[d.sw].enabled = on; else A[m[d.sw]] = on;
+    if (d.sw === "connect") plan = null; rerender();
   }
 });
 document.addEventListener("change", e => {

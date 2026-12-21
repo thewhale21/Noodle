@@ -363,3 +363,90 @@ func TestDoneTodayCountsOnlyToday(t *testing.T) {
 		t.Fatalf("DoneToday = %d", n)
 	}
 }
+
+func TestNudgeShowsWhenDueAndRestartsOnDone(t *testing.T) {
+	e, fc, st := setup(t, func(c *store.Config) {
+		c.Mode = "claude"
+		c.Drink = store.Nudge{Enabled: true, EveryMinutes: 30}
+	})
+	MinCardGap = 0
+	e.mu.Lock()
+	e.nudgeSince[store.NudgeDrink] = time.Now().Add(-31 * time.Minute)
+	e.mu.Unlock()
+	e.TimerTick()
+	if fc.nShows() != 1 {
+		t.Fatalf("shows = %d", fc.nShows())
+	}
+	p := fc.shows[0]
+	if p["kind"] != "drink" || p["announce"] != false || p["primaryLabel"] == "" {
+		t.Fatalf("payload %v", p)
+	}
+	if p["doneToday"] != 0 {
+		t.Fatalf("doneToday %v", p["doneToday"])
+	}
+	e.HandleAction("done")
+	if fc.lastHide() != "done" {
+		t.Fatal("not hidden")
+	}
+	if st.CountToday("drink") != 1 {
+		t.Fatal("drink not counted")
+	}
+	e.TimerTick()
+	if fc.nShows() != 1 {
+		t.Fatal("came straight back")
+	}
+	if st.DoneToday() != 0 {
+		t.Fatal("a drink counted as a stretch")
+	}
+}
+
+func TestNudgeOffOrNotDueStaysQuiet(t *testing.T) {
+	e, fc, _ := setup(t, func(c *store.Config) { c.Posture = store.Nudge{Enabled: false, EveryMinutes: 1} })
+	MinCardGap = 0
+	e.mu.Lock()
+	e.nudgeSince[store.NudgePosture] = time.Now().Add(-time.Hour)
+	e.mu.Unlock()
+	e.TimerTick()
+	if fc.nShows() != 0 {
+		t.Fatal("shown while off")
+	}
+}
+
+func TestNudgeSnoozeBringsItBackAfterSnoozeTime(t *testing.T) {
+	e, fc, _ := setup(t, func(c *store.Config) {
+		c.Posture = store.Nudge{Enabled: true, EveryMinutes: 30}
+		c.SnoozeMinutes = 10
+	})
+	MinCardGap = 0
+	e.HandleEvent("show-posture")
+	if fc.nShows() != 1 {
+		t.Fatal("not shown on request")
+	}
+	e.HandleAction("snooze")
+	e.mu.Lock()
+	due := e.nudgeSince[store.NudgePosture].Add(30 * time.Minute)
+	e.mu.Unlock()
+	if d := time.Until(due); d < 9*time.Minute || d > 11*time.Minute {
+		t.Fatalf("back in %v, want about 10m", d)
+	}
+}
+
+func TestNudgeWaitsForQuietHoursPauseAndOtherCards(t *testing.T) {
+	e, fc, _ := setup(t, func(c *store.Config) { c.Drink = store.Nudge{Enabled: true, EveryMinutes: 1} })
+	MinCardGap = time.Hour
+	e.mu.Lock()
+	e.nudgeSince[store.NudgeDrink] = time.Now().Add(-time.Hour)
+	e.lastCard = time.Now()
+	e.mu.Unlock()
+	e.TimerTick()
+	if fc.nShows() != 0 {
+		t.Fatal("stacked on a card that just closed")
+	}
+	MinCardGap = 0
+	until := time.Now().Add(time.Hour)
+	e.Pause(&until)
+	e.TimerTick()
+	if fc.nShows() != 0 {
+		t.Fatal("shown while paused")
+	}
+}

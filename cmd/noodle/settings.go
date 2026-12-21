@@ -28,11 +28,12 @@ func (s appSys) Blocked() string {
 	}
 	return ""
 }
-func (s appSys) Pause(t *time.Time) { s.a.eng.Pause(t) }
-func (s appSys) ShowNow()           { s.a.eng.HandleEvent("show") }
-func (s appSys) Intro()             { s.a.eng.ShowWelcome() }
-func (s appSys) RestartTimer()      { s.a.eng.RestartTimer() }
-func (s appSys) Login() bool        { return win.RunAtLogin() }
+func (s appSys) Pause(t *time.Time)    { s.a.eng.Pause(t) }
+func (s appSys) ShowNow()              { s.a.eng.HandleEvent("show") }
+func (s appSys) ShowNudge(kind string) { s.a.eng.ShowNudge(kind) }
+func (s appSys) Intro()                { s.a.eng.ShowWelcome() }
+func (s appSys) RestartTimer()         { s.a.eng.RestartTimer() }
+func (s appSys) Login() bool           { return win.RunAtLogin() }
 func (s appSys) SetLogin(on bool) error {
 	return win.SetRunAtLogin(on, s.a.exe)
 }

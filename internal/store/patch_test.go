@@ -75,3 +75,48 @@ func TestDefaultDir(t *testing.T) {
 		t.Fatal("env override ignored")
 	}
 }
+
+func TestPatchNudges(t *testing.T) {
+	s := newTestStore(t)
+	c := s.Config()
+	if c.Drink.Enabled || c.Posture.Enabled || c.Drink.EveryMinutes != 45 || c.Posture.EveryMinutes != 30 {
+		t.Fatalf("defaults %+v %+v", c.Drink, c.Posture)
+	}
+	c, err := s.Patch([]byte(`{"drink":{"enabled":true},"posture":{"enabled":true,"everyMinutes":20}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Drink.Enabled || c.Drink.EveryMinutes != 45 || !c.Posture.Enabled || c.Posture.EveryMinutes != 20 {
+		t.Fatalf("unexpected %+v %+v", c.Drink, c.Posture)
+	}
+	for _, bad := range []string{`{"drink":{"everyMinutes":0}}`, `{"posture":{"everyMinutes":9999}}`, `{"drink":{"colour":1}}`} {
+		if _, err := s.Patch([]byte(bad)); err == nil {
+			t.Fatalf("%s accepted", bad)
+		}
+	}
+	if s.Config().Posture.EveryMinutes != 20 {
+		t.Fatal("bad patch changed the config")
+	}
+}
+
+func TestNudgesDontCountAsStretches(t *testing.T) {
+	s := newTestStore(t)
+	s.Log("drink", "done")
+	s.Log("posture", "done")
+	s.Log("walk", "done")
+	if n := s.DoneToday(); n != 1 {
+		t.Fatalf("DoneToday = %d, want 1", n)
+	}
+}
+
+func TestCountTodayByKind(t *testing.T) {
+	s := newTestStore(t)
+	s.Log("drink", "done")
+	s.Log("drink", "done")
+	s.Log("drink", "snoozed")
+	s.Log("posture", "done")
+	s.Log("walk", "done")
+	if s.CountToday("drink") != 2 || s.CountToday("posture") != 1 || s.DoneToday() != 1 {
+		t.Fatalf("drink %d posture %d stretches %d", s.CountToday("drink"), s.CountToday("posture"), s.DoneToday())
+	}
+}

@@ -21,25 +21,41 @@ import (
 
 // answers is everything the wizard (or the command-line flags) decides.
 type answers struct {
-	InstallDir      string  `json:"installDir"`
-	Mode            string  `json:"mode"`
-	CooldownMinutes float64 `json:"cooldownMinutes"`
-	DelaySeconds    float64 `json:"delaySeconds"`
-	QuietEnabled    bool    `json:"quietEnabled"`
-	QuietStart      string  `json:"quietStart"`
-	QuietEnd        string  `json:"quietEnd"`
-	Hold            bool    `json:"hold"`
-	Announce        bool    `json:"announce"`
-	Focus           string  `json:"focus"`
-	Character       string  `json:"character"`
-	AtLogin         bool    `json:"atLogin"`
-	StartMenu       bool    `json:"startMenu"`
-	Connect         bool    `json:"connect"`
+	InstallDir      string      `json:"installDir"`
+	Mode            string      `json:"mode"`
+	CooldownMinutes float64     `json:"cooldownMinutes"`
+	DelaySeconds    float64     `json:"delaySeconds"`
+	QuietEnabled    bool        `json:"quietEnabled"`
+	QuietStart      string      `json:"quietStart"`
+	QuietEnd        string      `json:"quietEnd"`
+	Hold            bool        `json:"hold"`
+	Announce        bool        `json:"announce"`
+	Focus           string      `json:"focus"`
+	Character       string      `json:"character"`
+	AtLogin         bool        `json:"atLogin"`
+	StartMenu       bool        `json:"startMenu"`
+	Connect         bool        `json:"connect"`
+	Drink           nudgeAnswer `json:"drink"`
+	Posture         nudgeAnswer `json:"posture"`
 
 	// Not from the page.
 	Keep      bool `json:"keep"` // update in place: leave settings, start-up choice and hooks exactly as they are
 	WriteConf bool `json:"-"`    // write the choices above to config.json
 	Onboarded bool `json:"-"`    // the wizard already said hello, so skip the first-launch card
+}
+
+// nudgeAnswer is the wizard's choice for a drink or posture reminder.
+type nudgeAnswer struct {
+	Enabled      bool    `json:"enabled"`
+	EveryMinutes float64 `json:"everyMinutes"`
+}
+
+func (n nudgeAnswer) patch() map[string]any {
+	p := map[string]any{"enabled": n.Enabled}
+	if n.EveryMinutes > 0 {
+		p["everyMinutes"] = n.EveryMinutes
+	}
+	return p
 }
 
 func defaultInstallDir() string {
@@ -254,6 +270,12 @@ func writeConfig(a answers) error {
 	}
 	if a.DelaySeconds > 0 {
 		patch["delaySeconds"] = a.DelaySeconds
+	}
+	if a.Drink.EveryMinutes > 0 || a.Drink.Enabled {
+		patch["drink"] = a.Drink.patch()
+	}
+	if a.Posture.EveryMinutes > 0 || a.Posture.Enabled {
+		patch["posture"] = a.Posture.patch()
 	}
 	b, _ := json.Marshal(patch)
 	if _, err := st.Patch(b); err != nil {

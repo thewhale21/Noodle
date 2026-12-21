@@ -63,6 +63,9 @@ type Engine struct {
 	dismissDeadline time.Time
 	dismissOutcome  string
 	timerSince      time.Time
+	nudgeSince      map[string]time.Time // when each drink/posture reminder last restarted its interval
+	nudgeCount      map[string]int       // how many of each have been shown, to rotate the wording
+	lastCard        time.Time            // when any card last opened or closed, so reminders don't stack
 	quit            chan struct{}
 }
 
@@ -70,7 +73,10 @@ func New(st *store.Store, card Card, env Env) *Engine {
 	if env.Debug == nil {
 		env.Debug = func(string) {}
 	}
-	return &Engine{Store: st, Card: card, Env: env, timerSince: time.Now(), quit: make(chan struct{})}
+	now := time.Now()
+	return &Engine{Store: st, Card: card, Env: env, timerSince: now, quit: make(chan struct{}),
+		nudgeSince: map[string]time.Time{store.NudgeDrink: now, store.NudgePosture: now},
+		nudgeCount: map[string]int{}}
 }
 
 // Start runs the timer-mode ticker.
@@ -173,6 +179,10 @@ func (e *Engine) HandleEvent(name string) {
 		e.showNow()
 	case "intro":
 		e.showWelcome()
+	case "show-" + store.NudgeDrink:
+		e.showNudge(store.NudgeDrink)
+	case "show-" + store.NudgePosture:
+		e.showNudge(store.NudgePosture)
 	}
 }
 
@@ -276,29 +286,44 @@ func (e *Engine) idle() float64 {
 func (e *Engine) TimerTick() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	due := e.timerDue()
-	if due.IsZero() {
+	idle := e.idle()
+	if idle >= IdleBreakSeconds { // a real break counts as a drink, a stretch and a posture reset
+		now := time.Now()
+		for k := range e.nudgeSince {
+			e.nudgeSince[k] = now
+		}
+	}
+	if e.stretchTick(idle) {
 		return
 	}
-	idle := e.idle()
+	e.nudgeTick(idle)
+}
+
+// stretchTick is the timer-mode stretch check. It reports whether it showed a card.
+func (e *Engine) stretchTick(idle float64) bool {
+	due := e.timerDue()
+	if due.IsZero() {
+		return false
+	}
 	if idle >= IdleBreakSeconds {
 		if time.Since(e.timerSince) > time.Second {
 			e.debug("away %ds, timer restarts when you're back", int(idle))
 		}
 		e.timerSince = time.Now()
-		return
+		return false
 	}
 	if time.Now().Before(due) || e.current != nil || e.welcomeShowing || e.delayTimer != nil {
-		return
+		return false
 	}
 	if idle >= IdleSkipSeconds {
-		return
+		return false
 	}
 	if reason := e.blockedReason(time.Now()); reason != "" {
 		e.debug("timer not showing: %s", reason)
-		return
+		return false
 	}
 	e.show(TimerSubtitle)
+	return true
 }
 
 // BlockedReason is why an automatic card can't show right now, or "" if it can.
@@ -363,6 +388,14 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 		"steps": steps, "tip": ex.Tip, "expand": c.ExpandSteps,
 		"snoozeMinutes": c.SnoozeMinutes, "announce": c.Announce,
 	}
+	if store.IsNudge(ex.ID) {
+		for k, v := range nudgeExtras(ex.ID) {
+			payload[k] = v
+		}
+		payload["doneToday"], payload["announce"] = e.Store.CountToday(ex.ID), false
+		payload["expand"] = c.ExpandSteps && len(steps) > 0
+	}
+	e.lastCard = time.Now()
 	if svg, ok := e.Store.FigureSVG(ex.Figure, c.Character); ok {
 		payload["figureSVG"] = svg
 	}
@@ -374,7 +407,7 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 	}
 	e.debug("show %s (%d of %d)", ex.ID, index, total)
 	e.Card.Show(payload, c.Position, c.Inset, "showCard")
-	if c.ExpandSteps {
+	if payload["expand"] == true {
 		e.armDismiss(ReadingSeconds, "ignored")
 	} else {
 		e.armDismiss(WaitSeconds, "ignored")
@@ -508,7 +541,10 @@ func (e *Engine) finish(outcome string) {
 	e.started, e.hovering = false, false
 	e.cancelDismiss()
 	e.Store.Log(ex.ID, outcome)
-	if outcome == "snoozed" {
+	e.lastCard = time.Now()
+	if store.IsNudge(ex.ID) {
+		e.nudgeFinished(ex.ID, outcome)
+	} else if outcome == "snoozed" {
 		snooze := secs(e.Store.Config().SnoozeMinutes * 60)
 		e.Store.UpdateState(func(s *store.State) {
 			base := time.Now()

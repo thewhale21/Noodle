@@ -25,6 +25,7 @@ type System interface {
 	Blocked() string // "quiet hours", "on a call" or ""
 	Pause(until *time.Time)
 	ShowNow()
+	ShowNudge(kind string) // a drink or posture reminder, on request
 	Intro()
 	RestartTimer()
 	Login() bool
@@ -87,7 +88,8 @@ func (a *API) State() map[string]any {
 	connected, _ := a.Hooks.IsConnected(a.Exe)
 	st := map[string]any{
 		"config": c, "exercises": ex, "casts": casts,
-		"doneToday": a.Sys.DoneToday(), "blocked": "", "connected": connected,
+		"doneToday": a.Sys.DoneToday(), "drinksToday": a.Store.CountToday(store.NudgeDrink),
+		"posturesToday": a.Store.CountToday(store.NudgePosture), "blocked": "", "connected": connected,
 		"hookPath": hooks.Tilde(a.Hooks.Path), "loginOn": a.Sys.Login(),
 		"version": a.Version, "dataDir": a.DataDir,
 	}
@@ -215,6 +217,10 @@ func (a *API) action(body json.RawMessage) (any, error) {
 		a.Sys.ShowNow()
 	case "intro":
 		a.Sys.Intro()
+	case "showDrink":
+		a.Sys.ShowNudge(store.NudgeDrink)
+	case "showPosture":
+		a.Sys.ShowNudge(store.NudgePosture)
 	case "pause1h":
 		t := a.now().Add(time.Hour).Truncate(time.Second)
 		a.Sys.Pause(&t)

@@ -101,6 +101,8 @@ const ICONS = {
   up: '<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
   code: '<svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>',
   cog: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>',
+  drink: '<svg viewBox="0 0 24 24"><path d="M6 4h12l-1.6 16H7.6z"/><path d="M6.6 10h10.8"/></svg>',
+  posture: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 8v6M7 10.5l5 1 5-1M9.5 21l2.5-7 2.5 7"/></svg>',
   neck: '<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M12 9v5M7 21c0-4 2-7 5-7s5 3 5 7"/></svg>',
   hips: '<svg viewBox="0 0 24 24"><path d="M6 4h12M8 4c0 6-3 7-3 11M16 4c0 6 3 7 3 11M9 20l1-5M15 20l-1-5"/></svg>',
   all: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M4 10l8 1 8-1M9 21l3-7 3 7"/></svg>',
@@ -109,6 +111,8 @@ const PANES = [
   { id: "overview", title: "Overview", icon: "home" },
   { id: "reminders", title: "Reminders", icon: "clock" },
   { id: "stretches", title: "Stretches", icon: "move" },
+  { id: "drink", title: "Drink", icon: "drink" },
+  { id: "posture", title: "Posture", icon: "posture" },
   { id: "look", title: "Look and feel", icon: "look" },
   { id: "claude", title: "Claude Code", icon: "code" },
   { id: "general", title: "General", icon: "cog" },
@@ -119,11 +123,34 @@ const FOCUS = [
   { id: "all", title: "Everything", d: "A bit of every stretch", icon: "all" },
 ];
 const INTERVALS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+const NUDGE_INTERVALS = [15, 20, 30, 45, 60, 90, 120];
+const NUDGES = {
+  drink: { name: "Drink", sub: "A gentle nudge to drink some water while you work.", head: "Remind me to drink", hint: "A small card pops up. Tap “Had a drink” and the clock starts again.", every: "Remind me every", everyHint: "Time between drink reminders while you're at your PC.", act: "showDrink", tryIt: "Show a drink reminder now" },
+  posture: { name: "Posture", sub: "A quick check that you're sitting well, with a few pointers.", head: "Remind me to check my posture", hint: "A small card pops up with a few quick pointers under “How to”.", every: "Remind me every", everyHint: "Time between posture checks while you're at your PC.", act: "showPosture", tryIt: "Show a posture check now" },
+};
+function nudgePane(kind) {
+  const N = NUDGES[kind], n = S.config[kind];
+  const opts = NUDGE_INTERVALS.includes(n.everyMinutes) ? NUDGE_INTERVALS : [...NUDGE_INTERVALS, n.everyMinutes].sort((a, b) => a - b);
+  return { sub: N.sub, html: `
+    <div class="group">${toggle(kind + ".enabled", n.enabled, N.head, N.hint)}</div>
+    ${(S[kind + "sToday"] || 0) ? `<div class="pills" style="margin-top:12px"><span class="pill ok">${S[kind + "sToday"]} today</span></div>` : ""}
+    ${n.enabled ? `
+    <div class="sect"><h3>Timing</h3></div>
+    <div class="group">
+      <div class="row"><div class="grow"><div class="label">${N.every}</div><div class="hint">${N.everyHint}</div></div>
+        <div class="stepper"><button class="btn" aria-label="Less" data-nstep="${kind}:-5">−</button><input class="input num" id="nd-${kind}" data-k="nd-${kind}" type="number" min="1" max="480" value="${n.everyMinutes}" aria-label="Minutes"><button class="btn" aria-label="More" data-nstep="${kind}:5">+</button><span class="muted">min</span></div></div>
+      <div class="sub">${chips(kind + ".everyMinutes", opts, n.everyMinutes, minLabel)}</div>
+    </div>
+    <p class="small faint" style="margin-top:10px">Quiet hours, pausing and calls apply here too. Snooze on the card uses your usual snooze time. Stretches have their own timing under Reminders.</p>
+    <div style="margin-top:16px"><button class="btn" data-act="${N.act}">${N.tryIt}</button></div>` : ""}` };
+}
+const nudgeRow = kind => { const n = S.config[kind]; return n.enabled ? "Every " + minLabel(n.everyMinutes) : "Off"; };
 let S = null, pane = (location.hash.match(/pane=(\w+)/) || [])[1] || "overview";
 if (!PANES.some(p => p.id === pane)) pane = "overview";
 
 const minLabel = m => m >= 60 && m % 60 === 0 ? (m / 60) + (m === 60 ? " hour" : " hours") : m + " min";
 const clock = iso => iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+const castTag = k => { const r = (k.fullName || "").slice((k.name || "").length).trim().replace(/^the\s+/i, ""); return r ? `<div class="d">“${esc(r)}”</div>` : ""; };
 const castName = id => (S.casts.find(c => c.id === id) || {}).name || "Toni";
 
 async function load() { S = await api("state"); render(); }
@@ -194,6 +221,8 @@ const VIEWS = {
         <div class="grow">
           <div class="big">${esc(big)}</div>
           <div class="pills"><span class="pill ${n ? "ok" : ""}">${n} ${n === 1 ? "stretch" : "stretches"} today</span>
+            ${c.drink.enabled || S.drinksToday ? `<span class="pill ${S.drinksToday ? "ok" : ""}">${S.drinksToday} ${S.drinksToday === 1 ? "drink" : "drinks"} today</span>` : ""}
+            ${c.posture.enabled || S.posturesToday ? `<span class="pill ${S.posturesToday ? "ok" : ""}">${S.posturesToday} posture ${S.posturesToday === 1 ? "check" : "checks"} today</span>` : ""}
             ${S.pausedUntil ? '<span class="pill warn">Paused</span>' : ""}</div>
           <div class="actions">
             <button class="btn primary" data-act="show">Show a stretch now</button>
@@ -205,6 +234,8 @@ const VIEWS = {
       <div class="group">
         ${row("reminders", "Reminders", c.mode === "timer" ? "Every " + minLabel(c.cooldownMinutes) : "While Claude Code works")}
         ${row("stretches", "Focus", f ? f.title : "Custom mix")}
+        ${row("drink", "Drink reminders", nudgeRow("drink"))}
+        ${row("posture", "Posture checks", nudgeRow("posture"))}
         ${row("look", "Stretch buddy", S.casts.find(x => x.id === c.character).fullName)}
         ${row("claude", "Claude Code", S.connected ? "Connected" : "Not connected")}
       </div>` };
@@ -244,12 +275,15 @@ const VIEWS = {
       <p class="small faint" style="margin-top:10px">At least one exercise stays on.</p>` };
   },
 
+  drink() { return nudgePane("drink"); },
+  posture() { return nudgePane("posture"); },
+
   look() {
     const c = S.config;
     const corner = (id, cls, label) => `<button class="${cls}" role="radio" aria-checked="${c.position === id}" aria-label="${label}" data-corner="${id}" data-k="corner-${id}"></button>`;
     return { sub: "Who shows up, and where.", html: `
       <div class="grid5" role="radiogroup" aria-label="Stretch buddy">
-        ${S.casts.map(k => `<button class="pick" role="radio" aria-checked="${c.character === k.id}" data-char="${k.id}" data-k="char-${k.id}"><div class="tile">${fig(k.id, "idle", 60)}</div><div class="t">${esc(k.name)}</div></button>`).join("")}
+        ${S.casts.map(k => `<button class="pick" role="radio" aria-checked="${c.character === k.id}" data-char="${k.id}" data-k="char-${k.id}"><div class="tile">${fig(k.id, "idle", 60)}</div><div class="t">${esc(k.name)}</div>${castTag(k)}</button>`).join("")}
       </div>
       <div class="sect"><h3>Where cards appear</h3></div>
       <div class="group"><div class="row"><div class="grow"><div class="label">Screen corner</div><div class="hint">Cards slide in here and stay out of your way.</div></div>
@@ -355,11 +389,13 @@ document.addEventListener("click", e => {
   else if (d.act) act(d.act);
   else if (d.upd) updAction(d.upd);
   else if (d.mode) save({ mode: d.mode });
+  else if (d.set && d.set.includes(".")) { const [a, b] = d.set.split("."); save({ [a]: { [b]: Number(d.v) } }); }
   else if (d.set) save({ [d.set]: Number(d.v) });
   else if (d.switch) {
     const on = t.getAttribute("aria-checked") !== "true";
     if (d.switch === "checkUpdates") save({ checkUpdates: on });
     else if (d.switch === "quiet") save({ quietHours: { enabled: on } });
+    else if (d.switch.includes(".")) { const [a, b] = d.switch.split("."); save({ [a]: { [b]: on } }); }
     else if (d.switch === "login") act("login", { on }, on ? "Noodle will open at sign-in" : "Noodle won't open at sign-in");
     else save({ [d.switch]: on });
   }
@@ -367,6 +403,7 @@ document.addEventListener("click", e => {
   else if (d.char) save({ character: d.char });
   else if (d.corner) save({ position: d.corner });
   else if (d.hooks) hooksFlow(d.hooks === "connect");
+  else if (d.nstep) { const [k, st] = d.nstep.split(":"); const v = Math.max(1, Math.min(480, Number($("#nd-" + k).value || 0) + Number(st))); save({ [k]: { everyMinutes: v } }); }
   else if (d.step) { const el = $("#cd"); const v = Math.max(1, Math.min(1440, Number(el.value || 0) + Number(d.step))); save({ cooldownMinutes: v }); }
 });
 document.addEventListener("keydown", e => {
@@ -378,7 +415,8 @@ document.addEventListener("change", e => {
     const on = new Set(S.config.enabledExercises || S.exercises.map(x => x.id));
     t.checked ? on.add(d.ex) : on.delete(d.ex);
     save({ enabledExercises: [...on] });
-  } else if (t.id === "cd") save({ cooldownMinutes: Number(t.value) });
+  } else if (t.id === "nd-drink" || t.id === "nd-posture") save({ [t.id.slice(3)]: { everyMinutes: Number(t.value) } });
+  else if (t.id === "cd") save({ cooldownMinutes: Number(t.value) });
   else if (t.id === "qs") save({ quietHours: { start: t.value } });
   else if (t.id === "qe") save({ quietHours: { end: t.value } });
 });

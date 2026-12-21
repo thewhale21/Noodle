@@ -29,6 +29,7 @@ func (f *fake) PausedUntil() *time.Time { return f.paused }
 func (f *fake) Blocked() string         { return "" }
 func (f *fake) Pause(t *time.Time)      { f.paused = t }
 func (f *fake) ShowNow()                {}
+func (f *fake) ShowNudge(kind string)   {}
 func (f *fake) Intro()                  {}
 func (f *fake) RestartTimer()           {}
 func (f *fake) Login() bool             { return true }

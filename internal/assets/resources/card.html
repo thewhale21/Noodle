@@ -743,15 +743,15 @@
     clearTimeout(nudgeTimer);
     celebrating = waving = null;
     nudged = interacted = hovering = false;
-    ex = { state: "ready", duration: p.durationSeconds || 0, doneToday: p.doneToday || 0,
+    ex = { state: "ready", kind: p.kind || "", tag: p.tag || "", duration: p.durationSeconds || 0, doneToday: p.doneToday || 0,
            snooze: p.snoozeMinutes || 10, wave: p.waveSVG || "", peek: false, nudgeAfter: p.nudgeAfter };
     card.classList.remove("stopped", "welcome", "setup-open", "pick-open", "running", "finished", "open");
     $("name").textContent = p.name || "";
     $("instruction").textContent = p.instruction || "";
     $("spec").textContent = p.spec || "";
-    $("metaText").textContent = ex.doneToday ? `${ex.doneToday} today` : (p.total ? `${p.index} of ${p.total}` : "");
+    $("metaText").textContent = p.tag ? (ex.doneToday ? `${p.tag} · ${ex.doneToday} today` : p.tag) : (ex.doneToday ? `${ex.doneToday} today` : (p.total ? `${p.index} of ${p.total}` : ""));
     $("meta").title = p.total ? `${p.index} of ${p.total} in the rotation` : "";
-    $("primaryLabel").textContent = "Start";
+    $("primaryLabel").textContent = p.primaryLabel || "Start";
     $("secondaryLabel").textContent = "Snooze";
     $("left").textContent = lengthLabel(ex.duration, p.spec);
     $("controls").style.pointerEvents = "";
@@ -856,8 +856,14 @@
     anim(bar, [{ transform: now(bar, "transform") }, { transform: "scaleX(1)" }], M.morph, { key: "fill" });
     anim(progress, [{ opacity: now(progress, "opacity") }, { opacity: 1 }], M.fade, { key: "o" });
     const n = ex.doneToday + 1;
-    showNote(CHECK, n === 1 ? "Nice! First one today." : `Nice! That's ${n} today.`);
-    rollMeta(`${n} today`);
+    if (ex.kind) {
+      const first = n === 1;
+      showNote(CHECK, ex.kind === "drink" ? (first ? "Lovely. First drink today." : `Lovely. That's ${n} today.`) : (first ? "Nice. First check today." : `Nice. That's ${n} today.`));
+      rollMeta(`${ex.tag} · ${n} today`);
+    } else {
+      showNote(CHECK, n === 1 ? "Nice! First one today." : `Nice! That's ${n} today.`);
+      rollMeta(`${n} today`);
+    }
     hop();
     await wait(1250);
   }
@@ -1039,7 +1045,8 @@
   });
   $("wSkip").addEventListener("click", () => send({ action: "welcome-close" }));
 
-  $("primary").addEventListener("click", () => ex.state === "ready" ? startSet() : finishSet());
+  // Reminders (drink, posture) have nothing to time: the main button just says it's done.
+  $("primary").addEventListener("click", () => ex.state === "ready" && !ex.kind ? startSet() : finishSet());
   $("secondary").addEventListener("click", () => {
     if (ex.state === "running") { interacted = true; stopClock(); send({ action: "stop" }); } else snooze();
   });

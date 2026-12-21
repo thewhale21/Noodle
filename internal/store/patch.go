@@ -23,6 +23,27 @@ type quietPatch struct {
 	End     *string `json:"end"`
 }
 
+type nudgePatch struct {
+	Enabled      *bool    `json:"enabled"`
+	EveryMinutes *float64 `json:"everyMinutes"`
+}
+
+func (n *nudgePatch) apply(name string, to *Nudge) error {
+	if n == nil {
+		return nil
+	}
+	if n.EveryMinutes != nil {
+		if err := inRange(name+" interval", *n.EveryMinutes, 1, 480); err != nil {
+			return err
+		}
+		to.EveryMinutes = *n.EveryMinutes
+	}
+	if n.Enabled != nil {
+		to.Enabled = *n.Enabled
+	}
+	return nil
+}
+
 // patchT lists every setting the settings window and the installer may change.
 type patchT struct {
 	Mode             *string     `json:"mode"`
@@ -39,6 +60,8 @@ type patchT struct {
 	Focus            *string     `json:"focus"`
 	CheckUpdates     *bool       `json:"checkUpdates"`
 	KeepWarm         *bool       `json:"keepWarm"`
+	Drink            *nudgePatch `json:"drink"`
+	Posture          *nudgePatch `json:"posture"`
 }
 
 func inRange(name string, v, lo, hi float64) error {
@@ -132,6 +155,12 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 	}
 	if p.KeepWarm != nil {
 		c.KeepWarm = *p.KeepWarm
+	}
+	if err := p.Drink.apply("drink", &c.Drink); err != nil {
+		return c, err
+	}
+	if err := p.Posture.apply("posture", &c.Posture); err != nil {
+		return c, err
 	}
 	if p.HoldDuringCalls != nil {
 		c.HoldDuringCalls = *p.HoldDuringCalls
