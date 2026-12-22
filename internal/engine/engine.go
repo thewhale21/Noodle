@@ -72,6 +72,8 @@ type Engine struct {
 	nudgeCount      map[string]int       // how many of each have been shown, to rotate the wording
 	lastTick        time.Time            // the clock on the wall at the last tick, to notice the PC sleeping
 	lastSave        time.Time
+	lockedAt        time.Time // since when the PC has been locked, if it is
+	hello           string    // the title of the hello card that's due, if one is
 	away            bool      // said so in the log already
 	lastCard        time.Time // when any card last opened or closed, so reminders don't stack
 	queue           []string  // cards asked for while another was up: "stretch", "drink" or "posture"
@@ -375,7 +377,9 @@ func (e *Engine) TimerTick() {
 	defer e.mu.Unlock()
 	now := time.Now().Round(0) // the wall clock: the other one may stop while the PC sleeps
 	idle := e.awayFor()
-	if !e.lastTick.IsZero() && now.Sub(e.lastTick) >= secs(IdleBreakSeconds) {
+	asleep := !e.lastTick.IsZero() && now.Sub(e.lastTick) >= secs(IdleBreakSeconds)
+	e.noticeReturn(now, asleep)
+	if asleep {
 		e.debug("the PC was asleep for %s, starting the timers again", now.Sub(e.lastTick).Round(time.Second))
 		idle = max(idle, IdleBreakSeconds)
 	}
@@ -395,7 +399,7 @@ func (e *Engine) TimerTick() {
 			e.nudgeSince[k] = e.timerSince
 		}
 	}
-	if e.stretchTick(idle) || e.summaryTick(idle) {
+	if e.stretchTick(idle) || e.helloTick() || e.summaryTick(idle) {
 		return
 	}
 	e.nudgeTick(idle)
@@ -587,6 +591,11 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 		}
 		payload["doneToday"], payload["announce"] = 0, false
 		payload["expand"] = c.ExpandSteps && len(steps) > 0
+	} else if ex.ID == HelloID {
+		for k, v := range helloExtras() {
+			payload[k] = v
+		}
+		payload["doneToday"], payload["announce"], payload["expand"] = 0, false, false
 	} else if store.IsNudge(ex.ID) {
 		for k, v := range nudgeExtras(ex.ID) {
 			payload[k] = v
@@ -612,6 +621,10 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 	}
 	e.debug("show %s (%d of %d)", ex.ID, index, total)
 	e.Card.Show(payload, c.Position, c.Inset, "showCard")
+	if ex.ID == HelloID {
+		e.armDismiss(HelloSeconds, "ignored")
+		return
+	}
 	e.armWait(payload["expand"] == true || isNotice(ex.ID))
 }
 

@@ -33,6 +33,14 @@ func (f *fakeCard) SetSubtitle(s string) {
 }
 func (f *fakeCard) Hide(r string) { f.mu.Lock(); f.hides = append(f.hides, r); f.mu.Unlock() }
 func (f *fakeCard) nShows() int   { f.mu.Lock(); defer f.mu.Unlock(); return len(f.shows) }
+func (f *fakeCard) lastShow() map[string]any {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.shows) == 0 {
+		return map[string]any{}
+	}
+	return f.shows[len(f.shows)-1]
+}
 func (f *fakeCard) lastHide() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -777,7 +785,7 @@ func TestSnoozeSurvivesARestart(t *testing.T) {
 
 func TestLockedHoldsAndSleepIsABreak(t *testing.T) {
 	locked := true
-	e, fc, _ := setup(t, func(c *store.Config) { c.Mode, c.CooldownMinutes = "timer", 20 })
+	e, fc, _ := setup(t, func(c *store.Config) { c.Mode, c.CooldownMinutes, c.SayHello = "timer", 20, false })
 	e.Env.Locked = func() bool { return locked }
 	e.timerSince = time.Now().Add(-time.Hour)
 	e.TimerTick()

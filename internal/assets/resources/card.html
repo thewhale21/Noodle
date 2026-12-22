@@ -795,7 +795,7 @@
     card.classList.remove("stopped", "welcome", "setup-open", "pick-open", "running", "finished", "open");
     card.classList.toggle("can-swap", !!p.canSwap && !p.kind);
     card.classList.toggle("no-snooze", !!p.noSnooze);
-    card.classList.toggle("notice", p.kind === "update" || p.kind === "summary");
+    card.classList.toggle("notice", ["update", "summary", "hello"].includes(p.kind));
     $("name").textContent = p.name || "";
     $("instruction").textContent = p.instruction || "";
     $("spec").textContent = p.spec || "";

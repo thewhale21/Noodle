@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0
+
+- A short hello card when Noodle starts, and when you're back after 5 minutes or more with the PC locked or asleep. It says Noodle is running and when your next stretch is due. Switch it off in Settings > General.
+
 ## 0.12.0
 
 - New setting: how long cards stay on screen. Choose 30 seconds, 1, 2 or 5 minutes, or until you close them, in Settings > Reminders. It stays at 1 minute unless you change it.

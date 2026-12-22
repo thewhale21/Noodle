@@ -12,7 +12,7 @@ import (
 const SummaryID = "summary"
 
 // isNotice reports whether a card only tells you something, so it isn't logged or counted.
-func isNotice(id string) bool { return id == UpdateID || id == SummaryID }
+func isNotice(id string) bool { return id == UpdateID || id == SummaryID || id == HelloID }
 
 func count(n int, one, many string) string {
 	if n == 1 {

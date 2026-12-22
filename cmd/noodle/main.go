@@ -177,6 +177,8 @@ func runApp(openSettings, justUpdated bool) {
 	// First launch: say hi.
 	if s := st.State(); s.Onboarded == nil || !*s.Onboarded {
 		time.AfterFunc(1500*time.Millisecond, eng.ShowWelcome)
+	} else if !openSettings { // a window of its own says it's running just as well
+		time.AfterFunc(3*time.Second, eng.Hello)
 	}
 	if openSettings {
 		wait, pane := 300*time.Millisecond, ""

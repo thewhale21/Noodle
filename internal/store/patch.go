@@ -102,6 +102,7 @@ type patchT struct {
 	QuietHours       *quietPatch `json:"quietHours"`
 	WorkHours        *hoursPatch `json:"workHours"`
 	WeeklySummary    *bool       `json:"weeklySummary"`
+	SayHello         *bool       `json:"sayHello"`
 	EnabledExercises *[]string   `json:"enabledExercises"`
 	Character        *string     `json:"character"`
 	ExpandSteps      *bool       `json:"expandSteps"`
@@ -202,6 +203,9 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 	}
 	if err := p.WorkHours.apply(&c.WorkHours); err != nil {
 		return c, err
+	}
+	if p.SayHello != nil {
+		c.SayHello = *p.SayHello
 	}
 	if p.WeeklySummary != nil {
 		c.WeeklySummary = *p.WeeklySummary

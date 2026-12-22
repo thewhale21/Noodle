@@ -68,6 +68,7 @@ type Config struct {
 	Inset                    float64    `json:"inset"`
 	QuietHours               QuietHours `json:"quietHours"`
 	WorkHours                WorkHours  `json:"workHours"`        // only run on these days and times
+	SayHello                 bool       `json:"sayHello"`         // a card to say it's running, at the start and after a while away
 	WeeklySummary            bool       `json:"weeklySummary"`    // a "your week" card on the last working day
 	EnabledExercises         []string   `json:"enabledExercises"` // nil means all
 	SkipExercises            []string   `json:"skipExercises"`    // never shown, whatever the focus ("Don't show this again")
@@ -113,7 +114,7 @@ func DefaultConfig() Config {
 		Mode: "timer", DelaySeconds: 15, CooldownMinutes: 20, SnoozeMinutes: 10, CardSeconds: 60,
 		Position: "top-right", Screen: "main", Inset: 16,
 		QuietHours: QuietHours{Start: "22:00", End: "07:00"},
-		WorkHours:  WorkHours{Days: []int{1, 2, 3, 4, 5}, Start: "09:00", End: "17:30"}, WeeklySummary: true,
+		WorkHours:  WorkHours{Days: []int{1, 2, 3, 4, 5}, Start: "09:00", End: "17:30"}, WeeklySummary: true, SayHello: true,
 		Character: "rigatoni", Entrance: "card", HoldDuringCalls: true, HoldFullScreen: true, Focus: string(FocusAll), CheckUpdates: true,
 		Drink:   Nudge{Enabled: false, EveryMinutes: 45},
 		Posture: Nudge{Enabled: false, EveryMinutes: 30},

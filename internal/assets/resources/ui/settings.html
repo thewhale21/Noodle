@@ -494,6 +494,7 @@ const VIEWS = {
       <div class="sect"><h3>Startup and files</h3></div>
       <div class="group">
         ${toggle("login", S.loginOn, "Open Noodle when I sign in to Windows", "So the reminders are there when your day starts.")}
+        ${toggle("sayHello", S.config.sayHello, "Say hello when it's running", "A short card when Noodle starts, and when you're back after 5 minutes or more with the PC locked or asleep.")}
         <div class="row click" data-act="folder" tabindex="0" role="button"><div class="grow"><div class="label">Open the Noodle data folder</div><div class="hint">Settings, stretch log and activity log live here.</div></div><span class="faint">↗</span></div>
         <div class="row click" data-act="logfile" tabindex="0" role="button"><div class="grow"><div class="label">Open the activity log</div><div class="hint">Useful if something isn't working. Send this when asking for help.</div></div><span class="faint">↗</span></div>
         <div class="row click" data-act="configfile" tabindex="0" role="button"><div class="grow"><div class="label">Edit settings as a file</div><div class="hint">For advanced tweaks. This window picks up changes next time you open it.</div></div><span class="faint">↗</span></div>
