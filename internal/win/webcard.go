@@ -32,7 +32,10 @@ type WebCard struct {
 	rest   rect    // where the card sits when it isn't moving
 	leave  bool
 	parked bool
-	system bool // Windows is rounding the corners
+	system bool  // Windows is rounding the corners
+	at     rect  // where the whole card is right now, including any part past the screen's edge
+	fit    rect  // the page's place in the window when all of the card shows
+	shift  point // how much of the card's left and top is cut off at the screen's edge
 }
 
 const (
@@ -106,7 +109,7 @@ func (w *WebCard) arrange(g cardhost.Geometry) rect {
 	w.mu.Lock()
 	p := w.page
 	scale *= p.text
-	w.scale, w.geom = scale, g
+	w.scale, w.geom, w.shift = scale, g, point{}
 	w.mu.Unlock()
 	pad := px(g.Pad, scale)
 	cw, ch := px(g.W-2*g.Pad, scale), px(g.H-2*g.Pad, scale)
@@ -127,27 +130,45 @@ func (w *WebCard) arrange(g cardhost.Geometry) rect {
 
 func (w *WebCard) fitPage(p *page, g cardhost.Geometry, scale float64) {
 	pad := px(g.Pad, scale)
-	p.bounds(rect{-pad, -pad, -pad + px(g.W, scale), -pad + px(g.H, scale)})
+	w.mu.Lock()
+	w.fit = rect{-pad, -pad, -pad + px(g.W, scale), -pad + px(g.H, scale)}
+	r := w.fit.less(w.shift)
+	w.mu.Unlock()
+	p.bounds(r)
 }
 
-// put moves the window to r. The part of it past the edge of its own screen is cut off when there is another
-// screen beyond, so a card sliding away never crosses it.
-func (w *WebCard) put(p *page, r rect, mon rect, moving bool) {
+func (r rect) less(d point) rect {
+	return rect{r.left - d.x, r.top - d.y, r.right - d.x, r.bottom - d.y}
+}
+
+// put moves the card to r. The window itself only ever covers the part of r on the card's own screen, mon: a
+// card sliding in or out opens or closes at the edge, and never crosses onto a screen next to it.
+func (w *WebCard) put(p *page, r, mon rect) {
+	vis := rect{max(r.left, mon.left), max(r.top, mon.top), min(r.right, mon.right), min(r.bottom, mon.bottom)}
+	if vis.right <= vis.left { // all of it is past a side: a sliver just inside
+		vis.left = min(max(r.left, mon.left), mon.right-1)
+		vis.right = vis.left + 1
+	}
+	if vis.bottom <= vis.top {
+		vis.top = min(max(r.top, mon.top), mon.bottom-1)
+		vis.bottom = vis.top + 1
+	}
+	shift := point{max(0, mon.left-r.left), max(0, mon.top-r.top)}
 	w.mu.Lock()
 	sys, scale := w.system, w.scale
+	turned := shift != w.shift
+	w.shift, w.at = shift, r
+	page := w.fit.less(shift)
 	w.mu.Unlock()
-	pSetWindowPos.Call(p.hwnd, ^uintptr(0), uintptr(r.left), uintptr(r.top), uintptr(r.w()), uintptr(r.h()), swpNoActivate)
-	l, t, rt, b := max(0, mon.left-r.left), max(0, mon.top-r.top), min(r.w(), mon.right-r.left), min(r.h(), mon.bottom-r.top)
-	cut := l > 0 || t > 0 || rt < r.w() || b < r.h()
-	if sys && !(moving && cut) {
-		pSetWindowRgn.Call(p.hwnd, 0, 1) // whole again: Windows rounds it
-		return
+	if turned {
+		p.bounds(page)
+	}
+	pSetWindowPos.Call(p.hwnd, ^uintptr(0), uintptr(vis.left), uintptr(vis.top), uintptr(vis.w()), uintptr(vis.h()), swpNoActivate)
+	if sys {
+		return // Windows rounds it
 	}
 	d := px(2*w.CornerRadius(), scale)
-	if rt <= l || b <= t { // entirely past the edge
-		rt, b = l, t
-	}
-	if rgn, _, _ := pCreateRoundRectRgn.Call(uintptr(l), uintptr(t), uintptr(rt+1), uintptr(b+1), uintptr(d), uintptr(d)); rgn != 0 {
+	if rgn, _, _ := pCreateRoundRectRgn.Call(uintptr(-shift.x), uintptr(-shift.y), uintptr(r.w()-shift.x+1), uintptr(r.h()-shift.y+1), uintptr(d), uintptr(d)); rgn != 0 {
 		pSetWindowRgn.Call(p.hwnd, rgn, 1)
 	}
 }
@@ -226,9 +247,9 @@ func (w *WebCard) Unpark(g cardhost.Geometry) {
 	if w.AnimationsOff != nil && w.AnimationsOff() {
 		from, d = to, 0
 	}
-	w.put(p, from, mon, d > 0)
+	w.put(p, from, mon)
 	pShowWindow.Call(p.hwnd, swShowNoActivate)
-	w.animate(gen, d, func(t float64) { w.put(p, between(from, to, 1-math.Pow(1-t, 4)), mon, t < 1) })
+	w.animate(gen, d, func(t float64) { w.put(p, between(from, to, 1-math.Pow(1-t, 4)), mon) })
 	p.moved()
 	w.View.debug("webview card shown at %d,%d, %dx%d, scale %.2f", to.left, to.top, to.w(), to.h(), scale)
 	w.shot(p)
@@ -277,10 +298,10 @@ func (w *WebCard) FitOver(g cardhost.Geometry, d time.Duration) {
 		return
 	}
 	// From wherever it really is: an earlier resize or the entrance may still have been going.
-	var now rect
-	pGetWindowRect.Call(p.hwnd, uintptr(unsafe.Pointer(&now)))
 	if v, _, _ := pIsWindowVisible.Call(p.hwnd); v != 0 {
-		from = now
+		w.mu.Lock()
+		from = w.at
+		w.mu.Unlock()
 	}
 	_, mon := monitorAt(to)
 	grow := to.h() >= from.h()
@@ -288,7 +309,7 @@ func (w *WebCard) FitOver(g cardhost.Geometry, d time.Duration) {
 		w.fitPage(p, g, scale)
 	}
 	run := func() {
-		if w.animate(gen, d, func(t float64) { w.put(p, between(from, to, 1-math.Pow(1-t, 3)), mon, t < 1) }) && !grow {
+		if w.animate(gen, d, func(t float64) { w.put(p, between(from, to, 1-math.Pow(1-t, 3)), mon) }) && !grow {
 			w.fitPage(p, g, scale)
 		}
 		p.moved()
@@ -322,7 +343,7 @@ func (w *WebCard) Exit(kind string, d time.Duration) bool {
 				pSetLayeredWindowAttributes.Call(p.hwnd, 0, uintptr(255-int32(math.Round(255*t))), 2)
 				return
 			}
-			w.put(p, between(from, to, math.Pow(t, 2.2)), mon, true)
+			w.put(p, between(from, to, math.Pow(t, 2.2)), mon)
 		}) {
 			pShowWindow.Call(p.hwnd, swHide)
 		}
@@ -348,7 +369,7 @@ func (w *WebCard) ExitCancel() {
 	w.mu.Unlock()
 	pSetLayeredWindowAttributes.Call(p.hwnd, 0, 255, 2)
 	_, mon := monitorAt(r)
-	w.put(p, r, mon, false)
+	w.put(p, r, mon)
 	pShowWindow.Call(p.hwnd, swShowNoActivate)
 }
 

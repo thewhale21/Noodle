@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- With two monitors, a card sliding in or out no longer shows for a moment on the screen next to it.
+
 ## 0.8.0
 
 - Cards, Settings and setup now open in Noodle's own windows, using the WebView2 engine built into Windows, instead of borrowed Edge windows. If a PC doesn't have it, Noodle uses Edge or Chrome as before.
