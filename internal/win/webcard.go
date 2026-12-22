@@ -4,7 +4,6 @@ package win
 
 import (
 	"errors"
-	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -31,7 +30,6 @@ type WebCard struct {
 	gen    int     // bumped by anything that moves the window, so an older movement stops
 	rest   rect    // where the card sits when it isn't moving
 	leave  bool
-	parked bool
 	system bool  // Windows is rounding the corners
 	at     rect  // where the whole card is right now, including any part past the screen's edge
 	fit    rect  // the page's place in the window when all of the card shows
@@ -62,10 +60,10 @@ func (w *WebCard) CornerRadius() float64 {
 	return 18
 }
 
-// SlidesIn says the window makes the card's entrance, so the page doesn't have to.
-func (w *WebCard) SlidesIn() bool { return true }
-
 func (w *WebCard) Open(url, title string, g cardhost.Geometry) error {
+	if err := startUI(); err != nil {
+		return err
+	}
 	var hwnd uintptr
 	onUI(func() {
 		hinst, _, _ := pGetModuleHandleW.Call(0)
@@ -220,22 +218,21 @@ func between(a, b rect, e float64) rect {
 	return rect{m(a.left, b.left), m(a.top, b.top), m(a.right, b.right), m(a.bottom, b.bottom)}
 }
 
-// Unpark shows the card at its corner: after Open, and again each time a kept window is reused.
-func (w *WebCard) Unpark(g cardhost.Geometry) {
+// Reveal shows the card at its corner, once its page has the card in it.
+func (w *WebCard) Reveal(g cardhost.Geometry) {
 	p, _ := w.begin()
 	if p == nil || p.gone.Load() {
 		return
 	}
 	w.mu.Lock()
-	w.leave, w.parked = false, false
+	w.leave = false
 	w.mu.Unlock()
-	pSetLayeredWindowAttributes.Call(p.hwnd, 0, 255, 2) // undo a fade-out
 	w.arrange(g)
 	p.visible(true)
 	time.Sleep(70 * time.Millisecond) // let it draw the new card before anyone sees it
 
 	w.mu.Lock() // in that moment it may have been resized, or sent away again
-	if w.leave || w.parked || w.page != p {
+	if w.leave || w.page != p {
 		w.mu.Unlock()
 		return
 	}
@@ -373,17 +370,6 @@ func (w *WebCard) ExitCancel() {
 	pShowWindow.Call(p.hwnd, swShowNoActivate)
 }
 
-// Park hides the card but keeps its page, so the next one can open at once.
-func (w *WebCard) Park() {
-	if p, _ := w.begin(); p != nil {
-		w.mu.Lock()
-		w.parked = true
-		w.mu.Unlock()
-		pShowWindow.Call(p.hwnd, swHide)
-		p.visible(false) // no drawing while nobody can see it
-	}
-}
-
 func (w *WebCard) Alive() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -404,8 +390,8 @@ var _ cardhost.Window = (*WebCard)(nil)
 
 // ---- The settings window and the installer ----
 
-// openWebApp opens url in an ordinary window, its page area w x h, centred on the screen the mouse is on.
-func openWebApp(v *WebView, url, title string, w, h int) (*AppWindow, error) {
+// OpenApp opens url in an ordinary window, its page area w x h, centred on the screen the mouse is on.
+func (v *WebView) OpenApp(url, title string, w, h int) (*AppWindow, error) {
 	if err := startUI(); err != nil {
 		return nil, err
 	}
@@ -461,44 +447,4 @@ func openWebApp(v *WebView, url, title string, w, h int) (*AppWindow, error) {
 	p.moved()
 	v.debug("webview window %q up after %dms", title, time.Since(t0).Milliseconds())
 	return a, nil
-}
-
-// Pages is how Noodle shows its pages on this PC: in WebView2 windows, or the browser's own when that isn't
-// there or doesn't work.
-type Pages struct {
-	View    *WebView // nil when WebView2 can't be used
-	Browser string   // "" when neither Edge nor Chrome was found
-}
-
-// FindPages works out what this PC can use. dir is where WebView2 keeps its data; edgeOnly skips it.
-func FindPages(dir string, edgeOnly bool, debug func(string)) Pages {
-	var p Pages
-	p.Browser, _ = FindBrowser()
-	if !edgeOnly {
-		v, err := NewWebView(dir, debug)
-		if err == nil {
-			p.View = v
-		} else if debug != nil {
-			debug(fmt.Sprintf("using Edge windows: %v", err))
-		}
-	}
-	return p
-}
-
-// OK is false when there is nothing to show a page with.
-func (p Pages) OK() bool { return p.View != nil || p.Browser != "" }
-
-// OpenApp opens an ordinary window at url. profile is the browser's data folder, for the fallback.
-func (p Pages) OpenApp(profile, url, title string, w, h int) (*AppWindow, error) {
-	if p.View != nil {
-		a, err := openWebApp(p.View, url, title, w, h)
-		if err == nil {
-			return a, nil
-		}
-		p.View.debug("webview window failed, trying the browser: %v", err)
-		if p.Browser == "" {
-			return nil, err
-		}
-	}
-	return OpenApp(p.Browser, profile, url, title, w, h)
 }

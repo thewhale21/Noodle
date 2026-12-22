@@ -9,7 +9,6 @@
 //	  /HOOKS                      ...and also connect Claude Code (optional, off by default)
 //	  /NOSTARTUP                  ...but don't open at login
 //	  /D=C:\path                  install into this folder (Noodle gets its own subfolder there)
-//	  /EDGE                       show the setup window in Edge instead of WebView2
 //	  /CLASSIC                    plain dialog boxes instead of the setup window
 package main
 
@@ -36,7 +35,7 @@ func main() {
 	runtime.LockOSThread() // the shortcut code uses COM, which wants a fixed thread
 	win.InitDPI()
 
-	var silent, noStartup, withHooks, keep, classic, edge bool
+	var silent, noStartup, withHooks, keep, classic bool
 	dirArg := ""
 	for _, a := range os.Args[1:] {
 		switch u := strings.ToUpper(a); {
@@ -48,8 +47,6 @@ func main() {
 			noStartup = true
 		case u == "/KEEP":
 			keep = true
-		case u == "/EDGE":
-			edge = true
 		case u == "/CLASSIC":
 			classic = true
 		case strings.HasPrefix(u, "/D="):
@@ -85,8 +82,8 @@ func main() {
 	}
 
 	if !classic {
-		if pages := win.FindPages(setupViewDir(), edge, nil); pages.OK() {
-			if err := wizard(pages); err == nil {
+		if view := win.NewWebView(setupViewDir(), nil); view.Start() == nil {
+			if err := wizard(view); err == nil {
 				return
 			}
 			// The window couldn't open: fall through to plain dialogs.
@@ -95,7 +92,8 @@ func main() {
 	classicInstall(dir, withHooks, noStartup)
 }
 
-// classicInstall is the no-frills path when there's no Edge or Chrome to draw the setup window in.
+// classicInstall is the no-frills path when there's no WebView2 to draw the setup window with. Noodle itself
+// offers the download when it starts.
 func classicInstall(dir string, withHooks, noStartup bool) {
 	if !win.Confirm(title,
 		"Install Noodle?\n\nNoodle pops up a quick desk stretch every so often (every 20 minutes to start with, and you can change that in its Settings).\n\n"+
@@ -127,9 +125,6 @@ func classicInstall(dir string, withHooks, noStartup bool) {
 	}
 	msg := "Noodle is installed and running.\n\nLook for the noodle icon by the clock. It may be under the ^ arrow until you drag it out.\n\n" +
 		"It will remind you to stretch every 20 minutes. Change that from the icon: Settings."
-	if _, err := win.FindBrowser(); err != nil {
-		msg += "\n\nNote: Noodle shows its cards in Microsoft Edge or Google Chrome, and neither was found."
-	}
 	if n, _ := snap["note"].(string); n != "" {
 		msg += "\n\n" + n
 	}

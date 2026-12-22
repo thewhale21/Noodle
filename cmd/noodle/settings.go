@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -65,16 +66,6 @@ func (a *app) openSettings(pane string) {
 			a.setWin, a.setOpening = w, false
 			a.setMu.Unlock()
 		}
-		if !a.pages.OK() {
-			done(nil)
-			win.Error("Noodle", "Noodle needs Microsoft Edge, Google Chrome or Microsoft's WebView2 to show its settings, and couldn't find any of them.")
-			return
-		}
-		// Nothing of ours is open (checked above), so any "Noodle Settings" window is a stray, for
-		// example one left over from before an update. Clear it so there's only ever one.
-		if win.CloseTitled("Noodle Settings") {
-			a.log.Log("closed a stray settings window")
-		}
 		srv := webui.New(assets.Resources(), "settings.html", "Noodle Settings", assets.Icon)
 		(&settingsapi.API{
 			Store: a.st, Sys: appSys{a}, Hooks: a.settings, Exe: a.exe, Version: version,
@@ -89,11 +80,15 @@ func (a *app) openSettings(pane string) {
 		if pane != "" {
 			url += "#pane=" + pane
 		}
-		w, err := a.pages.OpenApp(filepath.Join(dataDir(), "ui-profile"), url, "Noodle Settings", 800, 640)
+		w, err := a.view.OpenApp(url, "Noodle Settings", 800, 640)
 		if err != nil {
 			srv.Close()
 			done(nil)
 			a.log.Log("settings window: " + err.Error())
+			if errors.Is(err, win.ErrNoWebView) {
+				win.AskForWebView()
+				return
+			}
 			win.Error("Noodle", "Couldn't open settings:\n\n"+err.Error())
 			return
 		}
@@ -151,8 +146,8 @@ var (
 )
 
 // offerUpdate lets the character say a new version is out: Update now installs it, Snooze asks again in a
-// few hours. Closing it or letting it time out asks again at the next daily check. If no browser is
-// available to draw the card it falls back to a plain Yes/No box.
+// few hours. Closing it or letting it time out asks again at the next daily check. If the card
+// can't be drawn it falls back to a plain Yes/No box.
 func (a *app) offerUpdate(r *update.Release) {
 	offerMu.Lock()
 	if a.offered == r.Version {
@@ -163,7 +158,7 @@ func (a *app) offerUpdate(r *update.Release) {
 	if a.st.State().SkippedVersion == r.Version {
 		return
 	}
-	if !a.pages.OK() {
+	if a.view.Start() != nil {
 		a.offerUpdateDialog(r)
 		return
 	}

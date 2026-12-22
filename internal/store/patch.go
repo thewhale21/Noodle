@@ -108,8 +108,6 @@ type patchT struct {
 	HoldDuringCalls  *bool       `json:"holdDuringCalls"`
 	Focus            *string     `json:"focus"`
 	CheckUpdates     *bool       `json:"checkUpdates"`
-	KeepWarm         *bool       `json:"keepWarm"`
-	EdgeWindows      *bool       `json:"edgeWindows"`
 	Drink            *nudgePatch `json:"drink"`
 	Posture          *nudgePatch `json:"posture"`
 }
@@ -205,12 +203,6 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 	}
 	if p.CheckUpdates != nil {
 		c.CheckUpdates = *p.CheckUpdates
-	}
-	if p.KeepWarm != nil {
-		c.KeepWarm = *p.KeepWarm
-	}
-	if p.EdgeWindows != nil {
-		c.EdgeWindows = *p.EdgeWindows
 	}
 	if err := p.Drink.apply("drink", &c.Drink); err != nil {
 		return c, err

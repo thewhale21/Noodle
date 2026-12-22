@@ -48,7 +48,6 @@ type Host struct {
 	OnAction      func(string) // engine.HandleAction
 	Debug         func(string)
 	AnimationsOff func() bool // Windows' "show animations" setting is off
-	KeepWarm      func() bool // keep the browser window alive between cards, so the next one opens at once
 
 	cardW, cardH, pad float64
 
@@ -56,7 +55,6 @@ type Host struct {
 	visible   bool // a card is up, from Show until Hide
 	launching bool
 	windowUp  bool
-	parked    bool // the window is alive but out of sight, waiting for the next card
 	gen       int
 	pendingJS string
 	geom      Geometry
@@ -65,11 +63,10 @@ type Host struct {
 
 const defaultRadius = 18 // the card's own, in card.html
 
-// slidesIn is true for a window that opens out of sight and makes the card's entrance itself, in Unpark.
-func (h *Host) slidesIn() bool {
-	x, ok := h.Win.(interface{ SlidesIn() bool })
-	return ok && x.SlidesIn()
-}
+// revealer is a window that opens out of sight, and makes the card's entrance itself once the card is in it.
+type revealer interface{ Reveal(Geometry) }
+
+func (h *Host) slidesIn() bool { _, ok := h.Win.(revealer); return ok }
 
 // reveal brings the window forward, unless the card has gone or been replaced in the meantime.
 func (h *Host) reveal(gen int) {
@@ -79,8 +76,8 @@ func (h *Host) reveal(gen int) {
 	g := h.geom
 	g.H = h.cardNow + 2*h.pad // it may have grown already, with the steps open
 	h.mu.Unlock()
-	if x, can := h.Win.(interface{ Unpark(Geometry) }); can && ok {
-		x.Unpark(g)
+	if x, can := h.Win.(revealer); can && ok {
+		x.Reveal(g)
 	}
 }
 
@@ -145,20 +142,10 @@ func (h *Host) Show(payload map[string]any, position string, inset float64, func
 	switch {
 	case swapping:
 		h.Srv.Push(js)
-	case h.parked && !h.launching && h.Win.Alive():
-		// The browser is already running, out of sight: put the new card in, then bring it forward.
-		h.parked = false
-		h.windowUp = true
-		h.geom = g
-		h.cardNow = h.cardH
-		h.gen++
-		h.Srv.Push(js)
-		go h.reveal(h.gen)
 	case h.launching: // still opening: the newest card is the one to show once it's up
 		h.pendingJS = js
 	default:
 		h.closeLocked() // a card that was leaving may still have its window: that one is done
-		h.dropParkedLocked()
 		h.launching = true
 		h.pendingJS = js
 		h.geom = g
@@ -183,9 +170,6 @@ func (h *Host) open() {
 		case <-h.Srv.Connected():
 		case <-time.After(10 * time.Second):
 			err = fmt.Errorf("the card page never connected")
-			if x, ok := h.Win.(interface{ GiveUp() }); ok {
-				defer x.GiveUp() // it opened but doesn't work: try the other kind next time
-			}
 		}
 	}
 
@@ -244,14 +228,6 @@ func (h *Host) SetSubtitle(text string) {
 	h.Srv.Push("window.setSubtitle(" + string(data) + ")")
 }
 
-// dropParkedLocked closes a window that is waiting out of sight.
-func (h *Host) dropParkedLocked() {
-	if h.parked {
-		h.parked = false
-		h.Win.Close()
-	}
-}
-
 func (h *Host) closeLocked() {
 	if h.windowUp {
 		h.windowUp = false
@@ -266,7 +242,6 @@ func (h *Host) Close() {
 	h.visible = false
 	h.gen++
 	h.closeLocked()
-	h.dropParkedLocked()
 }
 
 // Page handles what the card page posts: start, done, snooze, stop, howto, hover, resize, gone,
@@ -298,13 +273,7 @@ func (h *Host) Page(msg map[string]any) {
 		h.debug("card gone")
 		h.mu.Lock()
 		if !h.visible {
-			if p, can := h.Win.(interface{ Park() }); can && h.KeepWarm != nil && h.KeepWarm() && h.windowUp {
-				h.windowUp, h.parked = false, true
-				p.Park()
-				h.debug("card window parked, ready for the next one")
-			} else {
-				h.closeLocked()
-			}
+			h.closeLocked()
 		}
 		h.mu.Unlock()
 	case "hover":
@@ -353,9 +322,6 @@ func (h *Host) resize(height float64, id int, over time.Duration) {
 func (h *Host) watch() {
 	for range time.Tick(500 * time.Millisecond) {
 		h.mu.Lock()
-		if h.parked && (!h.Win.Alive() || h.KeepWarm == nil || !h.KeepWarm()) {
-			h.dropParkedLocked() // switched off, or the browser went away
-		}
 		gone := h.windowUp && !h.Win.Alive()
 		if gone {
 			h.windowUp = false

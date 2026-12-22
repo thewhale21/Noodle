@@ -271,6 +271,17 @@ func onUI(f func()) {
 
 // ---- Finding and starting the runtime ----
 
+// ErrNoWebView means Microsoft's WebView2 runtime isn't on this PC.
+var ErrNoWebView = errors.New("WebView2 isn't installed")
+
+// AskForWebView explains what's missing and offers Microsoft's download.
+func AskForWebView() {
+	if Confirm("Noodle", "Noodle needs Microsoft's WebView2 to show its cards and settings, and it isn't on this PC. "+
+		"It's free, comes from Microsoft, and is already part of Windows 11.\n\nOpen the download now? Noodle will work as soon as it's installed.") {
+		OpenFile("https://go.microsoft.com/fwlink/p/?LinkId=2124703")
+	}
+}
+
 // webViewDLL is the installed runtime's own library.
 func webViewDLL() (string, error) {
 	arch := map[string]string{"amd64": "x64", "arm64": "arm64"}[runtime.GOARCH]
@@ -290,7 +301,7 @@ func webViewDLL() (string, error) {
 			return p, nil
 		}
 	}
-	return "", errors.New("WebView2 isn't installed")
+	return "", ErrNoWebView
 }
 
 func readString(h syscall.Handle, name string) string {
@@ -312,20 +323,21 @@ type WebView struct {
 	env com
 }
 
-// NewWebView starts WebView2 with its data in dir. An error means this PC can't use it, and the caller
-// should use the browser's own windows instead.
-func NewWebView(dir string, debug func(string)) (*WebView, error) {
+// NewWebView prepares WebView2 with its data in dir. It starts with the first window, or with Start.
+func NewWebView(dir string, debug func(string)) *WebView {
 	if debug == nil {
 		debug = func(string) {}
 	}
-	v := &WebView{dir: dir, Debug: debug}
+	return &WebView{dir: dir, Debug: debug}
+}
+
+// Start gets the engine ready, to find out early whether this PC can run it.
+func (v *WebView) Start() error {
 	if err := startUI(); err != nil {
-		return nil, err
+		return err
 	}
-	if _, err := v.environment(); err != nil {
-		return nil, err
-	}
-	return v, nil
+	_, err := v.environment()
+	return err
 }
 
 func (v *WebView) debug(f string, a ...any) { v.Debug(fmt.Sprintf(f, a...)) }
@@ -361,7 +373,7 @@ func (v *WebView) environment() (com, error) {
 		com(env).addRef()
 		got <- result{com(env), nil}
 	})
-	// Drawn in software, like the Edge windows were: the pages are simple, some graphics drivers show blank
+	// Drawn in software: the pages are simple, some graphics drivers show blank
 	// windows, and it saves a process.
 	opts := &envOptions{table: &optionsTable, args: "--disable-gpu"}
 	keepMu.Lock()
@@ -433,6 +445,9 @@ func (v *WebView) openPage(hwnd uintptr, url string, card bool) (*page, error) {
 			pages[hwnd] = p
 			pagesMu.Unlock()
 			return p, nil
+		}
+		if errors.Is(err, ErrNoWebView) {
+			break
 		}
 		v.mu.Lock()
 		v.env = 0 // start afresh

@@ -313,27 +313,3 @@ func CreateShortcut(lnk, target, workDir, description string) error {
 	}
 	return nil
 }
-
-// ---- Finding a browser for the card window ----
-
-// FindBrowser returns Edge (installed with Windows 10/11), or Chrome as a fallback.
-func FindBrowser() (string, error) {
-	env := func(k string) string { return os.Getenv(k) }
-	var candidates []string
-	for _, base := range []string{env("ProgramFiles(x86)"), env("ProgramFiles"), env("LocalAppData")} {
-		if base != "" {
-			candidates = append(candidates, filepath.Join(base, `Microsoft\Edge\Application\msedge.exe`))
-		}
-	}
-	for _, base := range []string{env("ProgramFiles"), env("ProgramFiles(x86)"), env("LocalAppData")} {
-		if base != "" {
-			candidates = append(candidates, filepath.Join(base, `Google\Chrome\Application\chrome.exe`))
-		}
-	}
-	for _, c := range candidates {
-		if st, err := os.Stat(c); err == nil && !st.IsDir() {
-			return c, nil
-		}
-	}
-	return "", fmt.Errorf("couldn't find Microsoft Edge or Google Chrome")
-}

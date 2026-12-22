@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Noodle no longer uses Edge or Chrome windows at all. If a PC doesn't have Microsoft's WebView2 (it's part of Windows 11), Noodle says so and offers the download.
+- Removed the "Use Edge windows" and "Instant stretch pop-ups" settings. Cards open quickly without keeping anything running in between.
+- The browser data older versions left behind is cleared away.
+
 ## 0.8.1
 
 - With two monitors, a card sliding in or out no longer shows for a moment on the screen next to it.

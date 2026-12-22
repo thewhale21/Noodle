@@ -1,5 +1,5 @@
 // Package webui serves a small local web app (the settings window and the installer wizard) on
-// 127.0.0.1 and gives its page a JSON API into the program. The page is shown in an Edge or Chrome
+// 127.0.0.1 and gives its page a JSON API into the program. The page is shown in a WebView2
 // app window, the same way the stretch card is.
 //
 // Safety: the page carries a random token that every API call must send in a custom header, which a

@@ -16,8 +16,8 @@ import (
 	"noodle/internal/win"
 )
 
-// wizard shows the install steps as a web page in an Edge/Chrome app window and does the install the page asks for.
-func wizard(pages win.Pages) error {
+// wizard shows the install steps as a web page in a window and does the install the page asks for.
+func wizard(view *win.WebView) error {
 	j := &job{}
 	srv := webui.New(assets.Resources(), "setup.html", "Noodle Setup", assets.Icon)
 	closeCh := make(chan struct{}, 1)
@@ -96,8 +96,7 @@ func wizard(pages win.Pages) error {
 		return err
 	}
 	defer srv.Close()
-	profile := filepath.Join(os.TempDir(), "noodle-setup-ui")
-	w, err := pages.OpenApp(profile, url, "Noodle Setup", 760, 560)
+	w, err := view.OpenApp(url, "Noodle Setup", 760, 560)
 	if err != nil {
 		return err
 	}
@@ -107,7 +106,7 @@ func wizard(pages win.Pages) error {
 		time.Sleep(500 * time.Millisecond)
 	}
 	for i := 0; i < 12; i++ { // best effort: the browser lets go of its files a moment after the window closes
-		if os.RemoveAll(profile) == nil && os.RemoveAll(setupViewDir()) == nil {
+		if os.RemoveAll(setupViewDir()) == nil {
 			break
 		}
 		time.Sleep(250 * time.Millisecond)

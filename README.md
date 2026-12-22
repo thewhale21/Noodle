@@ -36,7 +36,7 @@ Releases (push a tag like `v0.3.1`), the repository must be public, and the down
 Settings > Apps > Noodle, or `noodle.exe uninstall`. Hooks are removed from settings.json.
 
 ## Requirements and limits
-- Needs Microsoft Edge or Google Chrome (cards, Settings and Setup are drawn in app-mode windows).
+- Needs Microsoft's WebView2, which is part of Windows 11 and on most Windows 10 PCs. If it's missing, Noodle offers Microsoft's download.
 - Unsigned exe: SmartScreen will warn ("More info" > "Run anyway").
 - Not ported: Noodle home window, drop-in entrance, calendar hold, film menu, claudeposture:// links.
 

@@ -9,6 +9,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -98,7 +99,7 @@ type app struct {
 	exe      string
 	log      *logger
 	upd      *update.Service
-	pages    win.Pages // how windows are shown on this PC
+	view     *win.WebView
 
 	setMu      sync.Mutex
 	setWin     *win.AppWindow
@@ -132,27 +133,24 @@ func runApp(openSettings, justUpdated bool) {
 		return
 	}
 
-	pages := win.FindPages(filepath.Join(dir, "webview"), st.Config().EdgeWindows, log.Log)
-	if !pages.OK() {
-		log.Log("no WebView2, Edge or Chrome")
-		go win.Error("Noodle", "Noodle needs Microsoft Edge, Google Chrome or Microsoft's WebView2 to show its cards, and couldn't find any of them.\n\nInstall one and restart Noodle.")
+	view := win.NewWebView(filepath.Join(dir, "webview"), log.Log)
+	if err := view.Start(); err != nil {
+		log.Log("webview: " + err.Error())
+		if errors.Is(err, win.ErrNoWebView) {
+			go win.AskForWebView()
+		} else {
+			go win.Error("Noodle", "Noodle couldn't start WebView2, which shows its cards and settings:\n\n"+err.Error())
+		}
 	}
-	screen := func() string { return st.Config().Screen }
-	var window cardhost.Window = &win.EdgeWindow{Browser: pages.Browser, Profile: filepath.Join(dir, "edge-profile"), Debug: log.Log,
-		Screen: screen}
-	if pages.View != nil {
-		window = &cardhost.Fallback{Second: window, Debug: log.Log,
-			First: &win.WebCard{View: pages.View, Screen: screen, AnimationsOff: func() bool { return !win.AnimationsOn() }}}
-	}
-	host := cardhost.New(assets.Resources(), srv, window)
+	host := cardhost.New(assets.Resources(), srv, &win.WebCard{View: view,
+		Screen: func() string { return st.Config().Screen }, AnimationsOff: func() bool { return !win.AnimationsOn() }})
 	host.Debug = log.Log
 	host.AnimationsOff = func() bool { return !win.AnimationsOn() }
-	host.KeepWarm = func() bool { return st.Config().KeepWarm }
 	eng := engine.New(st, host, engine.Env{IdleSeconds: win.IdleSeconds, OnCall: win.CallInProgress, Debug: log.Log})
 	host.OnAction = eng.HandleAction
 
 	exe, _ := os.Executable()
-	a := &app{st: st, eng: eng, pages: pages, settings: hooks.Settings{Path: hooks.DefaultPath()}, exe: exe, log: log}
+	a := &app{st: st, eng: eng, view: view, settings: hooks.Settings{Path: hooks.DefaultPath()}, exe: exe, log: log}
 	a.upd = a.newUpdater()
 	a.tray, err = win.NewTray(assets.Icon, "Noodle", a.menu)
 	if err != nil {
@@ -187,7 +185,10 @@ func runApp(openSettings, justUpdated bool) {
 		}
 		time.AfterFunc(wait, func() { a.openSettings(pane) })
 	}
-	os.RemoveAll(filepath.Join(dir, "updates")) // installers from updates that are done
+	// Installers from updates that are done, and the browser data older versions kept.
+	for _, d := range []string{"updates", "edge-profile", "ui-profile"} {
+		os.RemoveAll(filepath.Join(dir, d))
+	}
 	go a.updateLoop()
 	// Keeps the done count honest across midnight and the tooltip in sync when a pause expires.
 	go func() {

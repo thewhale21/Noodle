@@ -76,8 +76,6 @@ type Config struct {
 	HoldDuringCalendarEvents bool       `json:"holdDuringCalendarEvents"` // not supported on Windows, kept so shared configs round-trip
 	Focus                    string     `json:"focus"`
 	CheckUpdates             bool       `json:"checkUpdates"` // look for a new version on GitHub once a day
-	KeepWarm                 bool       `json:"keepWarm"`     // keep the card's browser running in the background so cards open instantly (uses memory)
-	EdgeWindows              bool       `json:"edgeWindows"`  // show windows in Edge itself rather than WebView2
 	Drink                    Nudge      `json:"drink"`        // "have a drink" reminder, on its own interval
 	Posture                  Nudge      `json:"posture"`      // "check your posture" reminder, on its own interval
 }
