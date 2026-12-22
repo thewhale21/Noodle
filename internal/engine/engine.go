@@ -30,11 +30,11 @@ type Env struct {
 }
 
 // Timings. Variables, not constants, so tests can shrink them.
+var LongWait = 2 * time.Minute        // a card up for longer than this times the next stretch from when it's closed
 var QueueGap = 700 * time.Millisecond // between one card leaving and the next queued one arriving
 
 var (
-	WaitSeconds       = 60.0  // an untouched card bows out after this
-	ReadingSeconds    = 180.0 // How to open, or the intro
+	ReadingSeconds    = 180.0 // at least this long with How to open, or for the intro
 	SetGraceSeconds   = 20.0  // a started set finishes itself; this is only a backstop
 	IdleBreakSeconds  = 300.0 // this long away from the keyboard counts as a break, and restarts the timer
 	IdleSkipSeconds   = 90.0  // the timer holds a card while you're not at the keyboard
@@ -612,11 +612,7 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 	}
 	e.debug("show %s (%d of %d)", ex.ID, index, total)
 	e.Card.Show(payload, c.Position, c.Inset, "showCard")
-	if payload["expand"] == true || isNotice(ex.ID) {
-		e.armDismiss(ReadingSeconds, "ignored")
-	} else {
-		e.armDismiss(WaitSeconds, "ignored")
-	}
+	e.armWait(payload["expand"] == true || isNotice(ex.ID))
 }
 
 // ---- Intro ----
@@ -666,6 +662,20 @@ func (e *Engine) armDismiss(seconds float64, outcome string) {
 	e.dismissOutcome = outcome
 	e.debug("auto dismiss in %ds", int(seconds))
 	e.scheduleDismiss()
+}
+
+// armWait gives an untouched card the time on screen chosen in Settings, and more if there's something to read.
+func (e *Engine) armWait(reading bool) {
+	s := e.Store.Config().CardSeconds
+	if s <= 0 {
+		e.debug("staying until it's closed")
+		e.cancelDismiss()
+		return
+	}
+	if reading {
+		s = max(s, ReadingSeconds)
+	}
+	e.armDismiss(s, "ignored")
 }
 
 func (e *Engine) cancelDismiss() {
@@ -735,7 +745,7 @@ func (e *Engine) extendForReading() {
 		return
 	}
 	e.debug("how to opened")
-	e.armDismiss(ReadingSeconds, "ignored")
+	e.armWait(true)
 }
 
 func (e *Engine) finish(outcome string) {
@@ -752,6 +762,7 @@ func (e *Engine) finish(outcome string) {
 			e.recordAchievements()
 		}
 	}
+	up := time.Since(e.lastCard)
 	e.lastCard = time.Now()
 	if ex.ID == UpdateID {
 		e.updateFinished(outcome)
@@ -764,6 +775,8 @@ func (e *Engine) finish(outcome string) {
 		back := time.Now().Add(secs(c.SnoozeMinutes * 60)).Truncate(time.Second)
 		e.timerSince = back.Add(-secs(c.CooldownMinutes * 60))
 		e.Store.UpdateState(func(s *store.State) { s.NextAllowed = &back })
+	} else if !isNotice(ex.ID) && up > LongWait {
+		e.timerSince = time.Now() // it waited a good while for them, so the next one isn't due straight away
 	}
 	e.Card.Hide(outcome)
 	e.changed()

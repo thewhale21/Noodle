@@ -212,6 +212,8 @@ const STATS = [
   { id: "postures", title: "Posture checks", one: "posture check", many: "posture checks", cfg: "posture" },
 ];
 let statKind = "stretches", statWeek = 0; // what the Stats page is showing
+const CARD_SECONDS = [30, 60, 120, 300, 0];
+const secLabel = s => !s ? "Until I close it" : s % 60 ? s + " sec" : minLabel(s / 60);
 const NUDGE_INTERVALS = [15, 20, 30, 45, 60, 90, 120];
 const NUDGES = {
   drink: { head: "Remind me to drink", hint: "A gentle nudge to drink some water while you work.", act: "showDrink" },
@@ -418,6 +420,11 @@ const VIEWS = {
         <div class="sub">${chips("cooldownMinutes", INTERVALS, c.cooldownMinutes, minLabel)}</div>
         ${timer ? "" : `<div class="row"><div class="grow"><div class="label">Show a card after</div><div class="hint">How long Claude must be working first.</div></div>${chips("delaySeconds", [10, 15, 30, 60], c.delaySeconds, v => v + " sec")}</div>`}
         <div class="row"><div class="grow"><div class="label">Snooze for</div><div class="hint">What the Snooze button on a card does.</div></div>${chips("snoozeMinutes", [5, 10, 15, 30], c.snoozeMinutes, minLabel)}</div>
+      </div>
+      <div class="sect"><h3>Time on screen</h3></div>
+      <div class="group">
+        <div class="row"><div class="grow"><div class="label">Keep cards on screen for</div><div class="hint">How long any card waits for you before it closes by itself. Pointing at it keeps it open.</div></div></div>
+        <div class="sub">${chips("cardSeconds", CARD_SECONDS.includes(c.cardSeconds) ? CARD_SECONDS : [...CARD_SECONDS, c.cardSeconds].sort((a, b) => (a || 1e9) - (b || 1e9)), c.cardSeconds, secLabel)}</div>
       </div>
       <div class="sect"><h3>Drink and posture</h3></div>
       <div class="group">${nudgeRows("drink")}${nudgeRows("posture")}</div>

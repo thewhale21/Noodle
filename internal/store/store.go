@@ -62,6 +62,7 @@ type Config struct {
 	DelaySeconds             float64    `json:"delaySeconds"`
 	CooldownMinutes          float64    `json:"cooldownMinutes"`
 	SnoozeMinutes            float64    `json:"snoozeMinutes"`
+	CardSeconds              float64    `json:"cardSeconds"` // how long an untouched card stays; 0 is until it's closed
 	Position                 string     `json:"position"`
 	Screen                   string     `json:"screen"` // main, follow (the screen in use) or a monitor's id
 	Inset                    float64    `json:"inset"`
@@ -109,7 +110,7 @@ func (c Config) NudgeFor(kind string) Nudge {
 
 func DefaultConfig() Config {
 	return Config{
-		Mode: "timer", DelaySeconds: 15, CooldownMinutes: 20, SnoozeMinutes: 10,
+		Mode: "timer", DelaySeconds: 15, CooldownMinutes: 20, SnoozeMinutes: 10, CardSeconds: 60,
 		Position: "top-right", Screen: "main", Inset: 16,
 		QuietHours: QuietHours{Start: "22:00", End: "07:00"},
 		WorkHours:  WorkHours{Days: []int{1, 2, 3, 4, 5}, Start: "09:00", End: "17:30"}, WeeklySummary: true,

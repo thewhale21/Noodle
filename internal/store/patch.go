@@ -96,6 +96,7 @@ type patchT struct {
 	DelaySeconds     *float64    `json:"delaySeconds"`
 	CooldownMinutes  *float64    `json:"cooldownMinutes"`
 	SnoozeMinutes    *float64    `json:"snoozeMinutes"`
+	CardSeconds      *float64    `json:"cardSeconds"`
 	Position         *string     `json:"position"`
 	Screen           *string     `json:"screen"`
 	QuietHours       *quietPatch `json:"quietHours"`
@@ -152,6 +153,14 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 			return c, err
 		}
 		c.CooldownMinutes = *p.CooldownMinutes
+	}
+	if p.CardSeconds != nil {
+		if *p.CardSeconds != 0 { // until it's closed
+			if err := inRange("time on screen", *p.CardSeconds, 10, 3600); err != nil {
+				return c, err
+			}
+		}
+		c.CardSeconds = *p.CardSeconds
 	}
 	if p.SnoozeMinutes != nil {
 		if err := inRange("snooze", *p.SnoozeMinutes, 1, 240); err != nil {

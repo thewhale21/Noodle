@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0
+
+- New setting: how long cards stay on screen. Choose 30 seconds, 1, 2 or 5 minutes, or until you close them, in Settings > Reminders. It stays at 1 minute unless you change it.
+- If a card has been up for more than 2 minutes, the next stretch is timed from when you close it, so another doesn't appear straight after.
+
 ## 0.11.3
 
 - Every update now shows a download bar with a percentage, whichever Settings page you're on. Updating from a pop-up card opens Settings to show it.

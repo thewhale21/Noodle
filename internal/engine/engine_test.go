@@ -162,10 +162,8 @@ func TestSnoozeComesBackAfterTheSnoozeTime(t *testing.T) {
 }
 
 func TestAutoDismissAndHoverHold(t *testing.T) {
-	old := WaitSeconds
-	WaitSeconds = 0.15
-	defer func() { WaitSeconds = old }()
-	e, fc, _ := setup(t, nil)
+	quick := func(c *store.Config) { c.CardSeconds = 0.15 }
+	e, fc, _ := setup(t, quick)
 	e.HandleEvent("show")
 	e.HandleAction("hover:on")
 	time.Sleep(350 * time.Millisecond)
@@ -178,7 +176,7 @@ func TestAutoDismissAndHoverHold(t *testing.T) {
 		t.Fatal("no grace after the pointer left")
 	}
 	// Without hover, an untouched card bows out as "ignored".
-	e2, fc2, _ := setup(t, nil)
+	e2, fc2, _ := setup(t, quick)
 	e2.HandleEvent("show")
 	waitFor(t, "auto dismiss", func() bool { return fc2.lastHide() == "ignored" })
 }
@@ -831,5 +829,34 @@ func TestLockingIsABreak(t *testing.T) {
 	e.TimerTick()
 	if fc.nShows() != 1 {
 		t.Fatal("no card while watching a video")
+	}
+}
+
+func TestCardCanStayUntilClosed(t *testing.T) {
+	e, fc, st := setup(t, func(c *store.Config) { c.Mode, c.CooldownMinutes, c.CardSeconds = "timer", 20, 0 })
+	e.HandleEvent("show")
+	for _, a := range []string{"hover:on", "hover:off", "expand"} {
+		e.HandleAction(a)
+	}
+	e.mu.Lock()
+	if e.current == nil || e.dismissTimer != nil || !e.dismissDeadline.IsZero() {
+		t.Error("something would close it")
+	}
+	e.lastCard = time.Now().Add(-40 * time.Minute) // it has been up all this time
+	e.timerSince = time.Now().Add(-40 * time.Minute)
+	past := time.Now().Add(-20 * time.Minute)
+	e.mu.Unlock()
+	st.UpdateState(func(s *store.State) { s.NextAllowed = &past })
+	e.HandleAction("done")
+	if d := time.Until(e.TimerDue()); d < 19*time.Minute {
+		t.Fatalf("next one in %v, want a full interval", d)
+	}
+	if fc.lastHide() != "done" {
+		t.Fatal(fc.lastHide())
+	}
+	for raw, ok := range map[string]bool{`{"cardSeconds":0}`: true, `{"cardSeconds":300}`: true, `{"cardSeconds":3}`: false, `{"cardSeconds":-1}`: false} {
+		if _, err := st.Patch([]byte(raw)); (err == nil) != ok {
+			t.Errorf("%s: %v", raw, err)
+		}
 	}
 }
