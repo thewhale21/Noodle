@@ -95,6 +95,24 @@
   .banner { display: flex; gap: 14px; align-items: center; padding: 14px 16px; margin-bottom: 14px; border: 2px solid var(--bar); background: color-mix(in srgb, var(--track) 55%, var(--bg)); }
   .banner .ic { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--bar); display: grid; place-items: center; }
   .banner .ic svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .nums .card { padding: 14px 16px; margin: 0; }
+  .nums b { display: block; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.02em; }
+  .bars { display: flex; }
+  .bars .col { appearance: none; border: 0; background: none; font: inherit; color: inherit; padding: 6px 0 8px; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; border-radius: 10px; }
+  .bars button.col { cursor: pointer; }
+  .bars button.col:hover { background: var(--tile); }
+  .bars button.col[aria-pressed="true"] { background: var(--track); }
+  .bars .plot { height: 132px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--line-strong); }
+  .bars .plot.low { height: 92px; }
+  .bars .plot i { display: block; width: 24px; background: var(--bar); border-radius: 4px 4px 0 0; }
+  .bars .v { font-size: 12px; line-height: 18px; font-weight: 600; }
+  .bars .v.none { color: var(--faint); font-weight: 400; }
+  .bars .x { font-size: 12px; line-height: 16px; margin-top: 6px; color: var(--muted); white-space: nowrap; }
+  .bars .x.now { color: var(--fg); font-weight: 700; }
+  .hbar { display: grid; grid-template-columns: 84px 1fr 28px; gap: 10px; align-items: center; padding: 5px 0; }
+  .hbar i { display: block; height: 10px; min-width: 4px; background: var(--bar); border-radius: 0 4px 4px 0; }
+  .hbar span:last-child { text-align: right; font-weight: 600; }
   .meter { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; margin-top: 8px; }
   .meter i { display: block; height: 100%; background: var(--bar); transition: width .2s; }
   a.link { color: var(--accent); cursor: pointer; font-weight: 600; background: none; border: 0; padding: 0; }
@@ -116,6 +134,7 @@
 <script src="/ui/common.js"></script>
 <script>
 const ICONS = {
+  chart: '<svg viewBox="0 0 24 24"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>',
   clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   move: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M12 8v6m-5-4l5 1 5-1M9 21l3-7 3 7"/></svg>',
@@ -150,6 +169,7 @@ const PANES = [
   { id: "overview", title: "Overview", icon: "home" },
   { id: "reminders", title: "Reminders", icon: "clock" },
   { id: "stretches", title: "Stretches", icon: "move" },
+  { id: "stats", title: "Stats", icon: "chart" },
   { id: "achievements", title: "Achievements", icon: "a_trophy" },
   { id: "look", title: "Look and feel", icon: "look" },
   { id: "claude", title: "Claude Code", icon: "code" },
@@ -185,6 +205,12 @@ function exGroups(list) {
   return out;
 }
 const INTERVALS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+const STATS = [
+  { id: "stretches", title: "Stretches", one: "stretch", many: "stretches" },
+  { id: "drinks", title: "Drinks", one: "drink", many: "drinks", cfg: "drink" },
+  { id: "postures", title: "Posture checks", one: "posture check", many: "posture checks", cfg: "posture" },
+];
+let statKind = "stretches", statWeek = 0; // what the Stats page is showing
 const NUDGE_INTERVALS = [15, 20, 30, 45, 60, 90, 120];
 const NUDGES = {
   drink: { head: "Remind me to drink", hint: "A gentle nudge to drink some water while you work.", act: "showDrink" },
@@ -274,6 +300,7 @@ const updRows = () => {
     toggle("checkUpdates", S.config.checkUpdates, "Look for updates automatically", "Checks GitHub about once a day. Nothing installs without your say-so.");
 };
 
+const weekCount = () => { const n = new Date(S.today + "T12:00"), from = isoDay(new Date(n.getFullYear(), n.getMonth(), n.getDate() - (n.getDay() + 6) % 7)); return S.days.reduce((a, d) => a + (d.date >= from ? d.stretches : 0), 0); };
 const VIEWS = {
   overview() {
     const c = S.config, now = Date.now();
@@ -313,10 +340,43 @@ const VIEWS = {
         ${row("stretches", "Focus", f ? f.title : "Custom mix")}
         ${row("reminders", "Drink reminders", nudgeRow("drink"))}
         ${row("reminders", "Posture checks", nudgeRow("posture"))}
+        ${row("stats", "Stretches this week", weekCount())}
         ${row("achievements", "Achievements", (S.achievements || []).filter(a => a.unlocked).length + " of " + (S.achievements || []).length)}
         ${row("look", "Stretch buddy", S.casts.find(x => x.id === c.character).fullName)}
         ${row("claude", "Claude Code", S.connected ? "Connected" : "Not connected")}
       </div>` };
+  },
+
+  stats() {
+    const kinds = STATS.filter(k => k.id === "stretches" || S.config[k.cfg].enabled || S.days.some(d => d[k.id]));
+    const K = kinds.find(k => k.id === statKind) || kinds[0], by = new Map(S.days.map(d => [d.date, d]));
+    const at = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+    const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    const today = at(S.today), monday = plus(today, -((today.getDay() + 6) % 7));
+    const num = d => (by.get(isoDay(d)) || {})[K.id] || 0, short = d => d.toLocaleDateString([], { day: "numeric", month: "short" });
+    const week = back => { // 0 is this week
+      const from = plus(monday, -7 * back), days = DAYS.map(([, name], i) => { const d = plus(from, i); return { name, d, n: num(d), later: d > today, now: +d === +today }; });
+      return { back, from, days, n: days.reduce((a, x) => a + x.n, 0), title: back === 0 ? "This week" : back === 1 ? "Last week" : short(from) + " to " + short(plus(from, 6)) };
+    };
+    const weeks = Array.from({ length: S.weeks }, (_, i) => week(S.weeks - 1 - i)), W = weeks.find(w => w.back === statWeek) || weeks[weeks.length - 1];
+    const of = n => n + " " + (n === 1 ? K.one : K.many), best = Math.max(0, ...S.days.map(d => d[K.id]));
+    const plot = (n, max, h, low) => `<span class="plot ${low ? "low" : ""}">${n === null ? "" : `<span class="v ${n ? "" : "none"}">${n}</span>${n ? `<i style="height:${Math.max(3, Math.round(h * n / max))}px"></i>` : ""}`}</span>`;
+    const dayMax = Math.max(1, best), weekMax = Math.max(1, ...weeks.map(w => w.n));
+    const areas = {};
+    if (K.id === "stretches") for (const x of W.days) for (const [a, n] of Object.entries((by.get(isoDay(x.d)) || {}).areas || {})) areas[a] = (areas[a] || 0) + n;
+    const A = Object.entries(areas).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const tile = (n, t) => `<div class="card"><b>${n}</b><div class="muted small">${t}</div></div>`;
+    return { sub: "What you've finished, day by day and week by week.", html: `
+      ${kinds.length > 1 ? `<div class="chips" role="radiogroup" aria-label="Show" style="margin-bottom:14px">${kinds.map(k => `<button class="chip" role="radio" aria-checked="${k === K}" data-k="stat-${k.id}" data-stat="${k.id}">${k.title}</button>`).join("")}</div>` : ""}
+      <div class="nums">${tile(num(today), "today")}${tile(week(0).n, "this week")}${tile(week(1).n, "last week")}${tile(best, "best day")}</div>
+      ${best ? `<div class="sect"><h3>${W.title}</h3><p class="small muted">${of(W.n)}</p></div>
+      <div class="card" style="padding:10px 12px 4px"><div class="bars" role="list">${W.days.map(x => `<div class="col" role="listitem" aria-label="${x.name} ${short(x.d)}${x.later ? "" : ": " + of(x.n)}" title="${short(x.d)}${x.later ? "" : ": " + of(x.n)}">${plot(x.later ? null : x.n, dayMax, 108)}<span class="x ${x.now ? "now" : ""}">${x.now ? "Today" : x.name}</span></div>`).join("")}</div></div>
+      <div class="sect"><h3>Last ${S.weeks} weeks</h3><p class="small muted">Weeks start on Monday. Click one to see its days above.</p></div>
+      <div class="card" style="padding:10px 12px 4px"><div class="bars">${weeks.map(w => `<button class="col" aria-pressed="${w === W}" data-k="week-${w.back}" data-week="${w.back}" aria-label="Week of ${short(w.from)}: ${of(w.n)}" title="Week of ${short(w.from)}: ${of(w.n)}">${plot(w.n, weekMax, 68, true)}<span class="x ${w.back ? "" : "now"}">${w.back ? short(w.from) : "Now"}</span></button>`).join("")}</div></div>` : ""}
+      ${A.length ? `<div class="sect"><h3>What you stretched</h3><p class="small muted">${W.title}, by part of the body.</p></div>
+      <div class="card" style="padding:10px 16px">${A.map(([a, n]) => `<div class="hbar"><span>${esc(a)}</span><div><i style="width:${100 * n / A[0][1]}%"></i></div><span>${n}</span></div>`).join("")}</div>` : ""}
+      ${best ? "" : `<p class="muted" style="margin-top:16px">Nothing in the last ${S.weeks} weeks yet. Press Done on a card and your days and weeks will show up here.</p>`}
+      <p class="small faint" style="margin-top:12px">Only what you mark as done counts. Snoozed, skipped and swapped cards don't.</p>` };
   },
 
   achievements() {
@@ -519,6 +579,8 @@ document.addEventListener("click", e => {
   const d = t.dataset;
   if (d.pane) { pane = d.pane; location.hash = "pane=" + pane; render(); $("#main").scrollTop = 0; }
   else if (d.go) { pane = d.go; location.hash = "pane=" + pane; render(); $("#main").scrollTop = 0; }
+  else if (d.stat) { statKind = d.stat; render(); }
+  else if (d.week) { statWeek = Number(d.week); render(); }
   else if (d.view) viewExercise(d.view);
   else if (d.holiday) holidayPanel();
   else if (d.act) act(d.act);

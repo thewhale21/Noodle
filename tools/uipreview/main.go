@@ -45,11 +45,15 @@ func (f *fake) Open(string) {}
 func main() {
 	page := flag.String("page", "settings", "settings or setup")
 	port := flag.Int("port", 8123, "port")
+	history := flag.Bool("history", false, "start with a few weeks of pretend history")
 	flag.Parse()
 	dir, _ := os.MkdirTemp("", "noodle-preview")
 	st, err := store.New(dir, assets.Resources())
 	if err != nil {
 		panic(err)
+	}
+	if *history {
+		fakeLog(st, dir)
 	}
 	var srv *webui.Server
 	switch *page {
@@ -91,4 +95,27 @@ func fakeUpdates(dir string) *update.Service {
 	return &update.Service{Repo: "me/noodle", Current: "0.3.0", Arch: "amd64", API: gh.URL, AllowAnyHost: true, Dir: dir,
 		Skipped: func() string { return skipped }, SetSkipped: func(v string) { skipped = v },
 		Install: func(string) error { return nil }}
+}
+
+// fakeLog writes a few weeks of pretend history for the Stats page.
+func fakeLog(st *store.Store, dir string) {
+	f, err := os.Create(dir + "/log.jsonl")
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	now := time.Now()
+	for back := 40; back >= 0; back-- {
+		d := now.AddDate(0, 0, -back)
+		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+			continue
+		}
+		for i := 0; i < (back*7)%9+2; i++ {
+			id := st.Exercises[(back*5+i*3)%len(st.Exercises)].ID
+			if i%4 == 3 {
+				id = store.NudgeDrink
+			}
+			fmt.Fprintf(f, "{\"ts\":%q,\"exercise\":%q,\"outcome\":\"done\"}\n", d.UTC().Format(time.RFC3339), id)
+		}
+	}
 }

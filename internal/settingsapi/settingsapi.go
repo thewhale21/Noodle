@@ -115,6 +115,7 @@ func (a *API) State() map[string]any {
 	stats := achievements.Compute(a.Store.DoneEvents(), a.now(), len(a.Store.Exercises), a.Store.WorkDays())
 	st["achievements"] = achievements.Statuses(stats, a.Store.State().Achievements)
 	st["streak"], st["bestStreak"], st["totalStretches"] = stats.Streak, stats.BestStreak, stats.Stretches
+	st["today"], st["days"], st["weeks"] = a.now().Format("2006-01-02"), a.Store.Days(a.now()), store.StatsWeeks
 	if a.Updates != nil {
 		st["update"] = a.Updates.Status()
 	} else {

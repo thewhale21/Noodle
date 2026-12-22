@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0
+
+- New Stats page: how many stretches you've done today and this week, each day of the week, the last 8 weeks, and which parts of the body you stretched. Drinks and posture checks have their own view.
+
 ## 0.10.2
 
 - Drink and posture settings are now on the Reminders page, instead of having pages of their own.
