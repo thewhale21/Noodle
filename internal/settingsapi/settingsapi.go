@@ -178,10 +178,9 @@ func (a *API) Register(s *webui.Server) {
 		if a.Updates == nil {
 			return nil, errors.New("this build can't install updates")
 		}
-		if st := a.Updates.Status(); st.State != "available" {
-			return nil, errors.New("there's no update waiting. Check for updates first")
+		if err := a.Updates.StartInstall(context.Background()); err != nil {
+			return nil, err
 		}
-		go a.Updates.InstallLatest(context.Background())
 		return a.Updates.Status(), nil
 	})
 	s.Handle("updateSkip", func(json.RawMessage) (any, error) {

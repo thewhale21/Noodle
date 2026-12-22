@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.3
+
+- Every update now shows a download bar with a percentage, whichever Settings page you're on. Updating from a pop-up card opens Settings to show it.
+
 ## 0.11.2
 
 - Locking your PC now counts as a break, and the timers start again when you're back. Not touching the keyboard or mouse no longer does, so reminders keep coming while you watch a video.

@@ -93,6 +93,7 @@
   .kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; }
   .kv dt { color: var(--muted); } .kv dd { margin: 0; user-select: text; word-break: break-all; }
   .banner { display: flex; gap: 14px; align-items: center; padding: 14px 16px; margin-bottom: 14px; border: 2px solid var(--bar); background: color-mix(in srgb, var(--track) 55%, var(--bg)); }
+  .banner .grow { flex: 1; min-width: 0; }
   .banner .ic { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--bar); display: grid; place-items: center; }
   .banner .ic svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
@@ -269,7 +270,7 @@ function render() {
   $("#nav").innerHTML = PANES.map(p => `<button role="tab" data-pane="${p.id}" ${p.id === pane ? 'aria-current="page" aria-selected="true"' : 'aria-selected="false"'}>${ICONS[p.icon]}${p.title}</button>`).join("");
   const P = PANES.find(p => p.id === pane), v = VIEWS[pane]();
   $("#head").innerHTML = `<h1>${P.title}</h1>` + (v.sub ? `<p class="muted">${v.sub}</p>` : "");
-  $("#pane").innerHTML = v.html;
+  $("#pane").innerHTML = (updBusy(S.update) && pane !== "general" ? updProgress(S.update) : "") + v.html; // General has its own
   document.title = "Noodle Settings";
   main.scrollTop = top;
   if (keep) { const el = $(`[data-k="${keep}"]`); if (el) el.focus(); }
@@ -282,10 +283,13 @@ const chips = (k, vals, cur, fmt) => `<div class="chips" role="radiogroup">${val
 const updBanner = () => {
   const u = S.update;
   if (u.state === "available" && u.latest) return `<div class="card banner"><div class="ic">${ICONS.up}</div><div class="grow"><div style="font-weight:700">Noodle ${esc(u.latest.version)} is available</div><div class="small muted">You have ${esc(u.current)}. ${u.latest.notes ? "" : "Updating keeps all your settings."}</div></div><button class="btn primary sm" data-upd="install">Update now</button><button class="btn sm" data-upd="skip">Skip this version</button></div>`;
-  if (u.state === "downloading" || u.state === "installing") return updProgress(u);
   return "";
 };
-const updProgress = u => `<div class="card banner"><div class="ic">${ICONS.up}</div><div class="grow"><div style="font-weight:700">${u.state === "installing" ? "Installing the update…" : "Downloading the update…"}</div><div class="meter"><i style="width:${Math.round((u.state === "installing" ? 1 : u.progress) * 100)}%"></i></div></div></div>`;
+const updBusy = u => u.state === "downloading" || u.state === "installing";
+const updPercent = u => Math.round((u.state === "installing" ? 1 : u.progress) * 100);
+const updText = u => u.state === "installing" ? "Installing the update. Noodle will restart by itself." : "Downloading Noodle " + (u.latest ? u.latest.version : "") + ", " + updPercent(u) + "%";
+const updMeter = u => `<div class="meter" role="progressbar" aria-label="Update" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${updPercent(u)}"><i style="width:${updPercent(u)}%"></i></div>`;
+const updProgress = u => `<div class="card banner"><div class="ic">${ICONS.up}</div><div class="grow"><div style="font-weight:700" data-updtext>${esc(updText(u))}</div>${updMeter(u)}</div></div>`;
 const ago = iso => { if (!iso) return ""; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
 const updRows = () => {
   const u = S.update;
@@ -295,7 +299,7 @@ const updRows = () => {
   else if (u.state === "current") { line = "You're up to date" + (u.latest ? " (" + esc(u.current) + ")" : "") + (u.checked ? ". Checked " + ago(u.checked) + "." : "."); }
   else if (u.state === "available" && u.latest) { line = "Noodle " + esc(u.latest.version) + " is available."; btn = '<button class="btn primary" data-upd="install">Update now</button>'; }
   else if (u.state === "error") { line = '<span style="color:var(--danger)">' + esc(u.error) + "</span>"; btn = '<button class="btn" data-upd="check">Try again</button>'; }
-  else if (u.state === "downloading" || u.state === "installing") { line = "Updating…"; btn = ""; }
+  else if (u.state === "downloading" || u.state === "installing") { line = `<span data-updtext>${esc(updText(u))}</span>${updMeter(u)}`; btn = ""; }
   return `<div class="row"><div class="grow"><div class="label">Noodle ${esc(u.current)}</div><div class="hint">${line}</div></div>${btn}</div>` +
     toggle("checkUpdates", S.config.checkUpdates, "Look for updates automatically", "Checks GitHub about once a day. Nothing installs without your say-so.");
 };
@@ -502,14 +506,23 @@ function watchUpdate() {
   clearInterval(updTimer);
   updTimer = setInterval(async () => {
     try {
-      const u = await api("updateStatus"); const was = S.update.state; S.update = u; render();
-      if (!["checking", "downloading", "installing"].includes(u.state)) { clearInterval(updTimer); if (was === "checking" && u.state === "available") toast("Noodle " + u.latest.version + " is available"); }
+      const u = await api("updateStatus"); const was = S.update.state; S.update = u;
+      const bar = $(".meter[role=progressbar]");
+      if (was === u.state && updBusy(u) && bar) { // only the bar moved
+        bar.firstChild.style.width = updPercent(u) + "%"; bar.setAttribute("aria-valuenow", updPercent(u)); $("[data-updtext]").textContent = updText(u);
+      } else settled(render);
+      if (!["checking", "downloading", "installing"].includes(u.state)) { clearInterval(updTimer); updTimer = null; if (was === "checking" && u.state === "available") toast("Noodle " + u.latest.version + " is available"); }
       if (u.state === "installing") { document.title = "Noodle Settings"; }
     } catch (e) { /* the app has gone: it is restarting into the new version */
       if (S.update.state === "installing") { clearInterval(updTimer); document.body.innerHTML = '<p style="padding:40px;font:16px system-ui">Noodle has updated and is restarting. Settings will open again by itself in a moment, and you can close this window.</p>'; try { window.close(); } catch (_) {} }
     }
-  }, 500);
+  }, 250);
 }
+// An update can also be started from a card while this window is open.
+setInterval(async () => {
+  if (updTimer || !S || document.hidden) return;
+  try { const u = await api("updateStatus"); if (!updTimer && updBusy(u)) { S.update = u; settled(render); watchUpdate(); } } catch (_) {}
+}, 1000);
 async function updAction(what) {
   try {
     if (what === "check") { S.update = await api("updateCheck"); render(); watchUpdate(); }

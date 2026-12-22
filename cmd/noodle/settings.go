@@ -101,6 +101,18 @@ func (a *app) openSettings(pane string) {
 	}()
 }
 
+// waitForSettings waits until the settings window is up, or limit has passed.
+func (a *app) waitForSettings(limit time.Duration) {
+	for end := time.Now().Add(limit); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		a.setMu.Lock()
+		up := a.setWin.Alive()
+		a.setMu.Unlock()
+		if up {
+			return
+		}
+	}
+}
+
 // ---- Updates ----
 
 func (a *app) newUpdater() *update.Service {
@@ -167,7 +179,10 @@ func (a *app) offerUpdate(r *update.Release) {
 	shown := a.eng.ShowUpdate(engine.UpdateOffer{
 		Version: r.Version, Current: version, Notes: releaseNotes(r.Notes),
 		Install: func() {
-			if err := a.upd.InstallLatest(context.Background()); err != nil {
+			if err := a.upd.InstallAfter(context.Background(), func() {
+				a.openSettings("overview") // which shows how the download is getting on
+				a.waitForSettings(4 * time.Second)
+			}); err != nil {
 				a.log.Log("update failed: " + err.Error())
 				offerMu.Lock()
 				a.offered = "" // the next daily check asks again

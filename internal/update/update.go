@@ -192,6 +192,9 @@ func Download(ctx context.Context, c *http.Client, r Release, dest string, allow
 	}
 	h := sha256.New()
 	total := resp.ContentLength
+	if total <= 0 {
+		total = r.Size // what the release says, when the server doesn't
+	}
 	var done int64
 	buf := make([]byte, 64<<10)
 	for {
@@ -355,20 +358,49 @@ func (s *Service) Skip() {
 
 // Install downloads the available release, verifies it and hands it to Install. It runs on the caller's
 // goroutine; poll Status for progress.
-func (s *Service) InstallLatest(ctx context.Context) error {
-	st := s.Status()
-	if st.State != "available" || st.Latest == nil {
-		return errors.New("there's no update to install. Check for updates first")
+func (s *Service) InstallLatest(ctx context.Context) error { return s.InstallAfter(ctx, nil) }
+
+// InstallAfter is InstallLatest with something to do first, such as opening the window that shows progress.
+// Status already says "downloading" by then.
+func (s *Service) InstallAfter(ctx context.Context, ready func()) error {
+	r, err := s.claim()
+	if err != nil {
+		return err
+	}
+	if ready != nil {
+		ready()
+	}
+	return s.install(ctx, r)
+}
+
+// StartInstall is InstallLatest in the background. Status already says "downloading" when it returns.
+func (s *Service) StartInstall(ctx context.Context) error {
+	r, err := s.claim()
+	if err == nil {
+		go s.install(ctx, r)
+	}
+	return err
+}
+
+// claim marks the available release as being downloaded, so that only one download ever runs.
+func (s *Service) claim() (Release, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.st.State != "available" || s.st.Latest == nil {
+		return Release{}, errors.New("there's no update to install. Check for updates first")
 	}
 	if s.Install == nil {
-		return errors.New("this build can't install updates")
+		return Release{}, errors.New("this build can't install updates")
 	}
-	r := *st.Latest
-	s.set(func(st *Status) { st.State, st.Progress, st.Error = "downloading", 0, "" })
+	s.st.State, s.st.Progress, s.st.Error = "downloading", 0, ""
+	return *s.st.Latest, nil
+}
+
+func (s *Service) install(ctx context.Context, r Release) error {
 	dest := filepath.Join(s.Dir, "NoodleSetup-"+r.Version+".exe")
 	err := Download(ctx, s.client(), r, dest, s.AllowAnyHost, func(done, total int64) {
 		if total > 0 {
-			s.set(func(st *Status) { st.Progress = float64(done) / float64(total) })
+			s.set(func(st *Status) { st.Progress = min(1, float64(done)/float64(total)) })
 		}
 	})
 	if err != nil {
