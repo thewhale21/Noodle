@@ -1,6 +1,6 @@
-# Builds dist\NoodleSetup.exe (x64). Usage:  .\build.ps1   or   .\build.ps1 -Install   or   .\build.ps1 -Version 0.8.1
+# Builds dist\NoodleSetup.exe (x64). Usage:  .\build.ps1   or   .\build.ps1 -Install   or   .\build.ps1 -Version 0.9.0
 # -Repo owner/name   which GitHub repository the app checks for updates (default: read from this folder's git "origin")
-param([string]$Version = "0.8.1", [string]$Repo = "", [switch]$Install, [switch]$Arm64)
+param([string]$Version = "0.9.0", [string]$Repo = "", [switch]$Install, [switch]$Arm64)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 if (-not (Get-Command go -ErrorAction SilentlyContinue)) { throw "Go isn't installed. Run: winget install -e --id GoLang.Go  (then reopen PowerShell)" }
