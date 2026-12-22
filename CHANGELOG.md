@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2
+
+- Drink and posture settings are now on the Reminders page, instead of having pages of their own.
+- Settings could show a switch as off when it had just been turned on, if you clicked it straight after typing a number.
+
 ## 0.10.1
 
 - Timers and snoozes carry on after a quick restart, such as an update, instead of starting again. Closed for 5 minutes or more counts as a break.

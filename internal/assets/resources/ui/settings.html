@@ -150,8 +150,6 @@ const PANES = [
   { id: "overview", title: "Overview", icon: "home" },
   { id: "reminders", title: "Reminders", icon: "clock" },
   { id: "stretches", title: "Stretches", icon: "move" },
-  { id: "drink", title: "Drink", icon: "drink" },
-  { id: "posture", title: "Posture", icon: "posture" },
   { id: "achievements", title: "Achievements", icon: "a_trophy" },
   { id: "look", title: "Look and feel", icon: "look" },
   { id: "claude", title: "Claude Code", icon: "code" },
@@ -189,27 +187,22 @@ function exGroups(list) {
 const INTERVALS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 const NUDGE_INTERVALS = [15, 20, 30, 45, 60, 90, 120];
 const NUDGES = {
-  drink: { name: "Drink", sub: "A gentle nudge to drink some water while you work.", head: "Remind me to drink", hint: "A small card pops up. Tap “Had a drink” and the clock starts again.", every: "Remind me every", everyHint: "Time between drink reminders while you're at your PC.", act: "showDrink", tryIt: "Show a drink reminder now" },
-  posture: { name: "Posture", sub: "A quick check that you're sitting well, with a few pointers.", head: "Remind me to check my posture", hint: "A small card pops up with a few quick pointers under “How to”.", every: "Remind me every", everyHint: "Time between posture checks while you're at your PC.", act: "showPosture", tryIt: "Show a posture check now" },
+  drink: { head: "Remind me to drink", hint: "A gentle nudge to drink some water while you work.", act: "showDrink" },
+  posture: { head: "Remind me to check my posture", hint: "A quick check that you're sitting well, with a few pointers.", act: "showPosture" },
 };
-function nudgePane(kind) {
-  const N = NUDGES[kind], n = S.config[kind];
+// One drink or posture reminder: its switch, and its timing when it's on.
+function nudgeRows(kind) {
+  const N = NUDGES[kind], n = S.config[kind], today = S[kind + "sToday"] || 0;
   const opts = NUDGE_INTERVALS.includes(n.everyMinutes) ? NUDGE_INTERVALS : [...NUDGE_INTERVALS, n.everyMinutes].sort((a, b) => a - b);
-  return { sub: N.sub, html: `
-    <div class="group">${toggle(kind + ".enabled", n.enabled, N.head, N.hint)}</div>
-    ${(S[kind + "sToday"] || 0) ? `<div class="pills" style="margin-top:12px"><span class="pill ok">${S[kind + "sToday"]} today</span></div>` : ""}
-    ${n.enabled ? `
-    <div class="sect"><h3>Timing</h3></div>
-    <div class="group">
-      <div class="row"><div class="grow"><div class="label">${N.every}</div><div class="hint">${N.everyHint}</div></div>
-        <div class="stepper"><button class="btn" aria-label="Less" data-nstep="${kind}:-5">−</button><input class="input num" id="nd-${kind}" data-k="nd-${kind}" type="number" min="1" max="480" value="${n.everyMinutes}" aria-label="Minutes"><button class="btn" aria-label="More" data-nstep="${kind}:5">+</button><span class="muted">min</span></div></div>
-      <div class="sub">${chips(kind + ".everyMinutes", opts, n.everyMinutes, minLabel)}</div>
-    </div>
-    <p class="small faint" style="margin-top:10px">Quiet hours, pausing and calls apply here too. Snooze on the card uses your usual snooze time. Stretches have their own timing under Reminders.</p>
-    <div style="margin-top:16px"><button class="btn" data-act="${N.act}">${N.tryIt}</button></div>` : ""}` };
+  return toggle(kind + ".enabled", n.enabled, N.head, N.hint, today ? `<span class="pill ok">${today} today</span>` : "") + (n.enabled ? `
+    <div class="sub"><div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><span class="grow muted">Every</span>
+      <div class="stepper"><button class="btn" aria-label="Less" data-nstep="${kind}:-5">−</button><input class="input num" id="nd-${kind}" data-k="nd-${kind}" type="number" min="1" max="480" value="${n.everyMinutes}" aria-label="${N.head}, minutes"><button class="btn" aria-label="More" data-nstep="${kind}:5">+</button><span class="muted">min</span></div></div>
+      ${chips(kind + ".everyMinutes", opts, n.everyMinutes, minLabel)}
+      <div style="margin-top:12px"><button class="btn sm" data-act="${N.act}">Show one now</button></div></div>` : "");
 }
 const nudgeRow = kind => { const n = S.config[kind]; return n.enabled ? "Every " + minLabel(n.everyMinutes) : "Off"; };
 let S = null, pane = (location.hash.match(/pane=(\w+)/) || [])[1] || "overview";
+if (pane === "drink" || pane === "posture") pane = "reminders"; // they used to have pages of their own
 if (!PANES.some(p => p.id === pane)) pane = "overview";
 
 const minLabel = m => m >= 60 && m % 60 === 0 ? (m / 60) + (m === 60 ? " hour" : " hours") : m + " min";
@@ -225,12 +218,19 @@ const when = iso => {
 const castTag = k => { const r = (k.fullName || "").slice((k.name || "").length).trim().replace(/^the\s+/i, ""); return r ? `<div class="d">“${esc(r)}”</div>` : ""; };
 const castName = id => (S.casts.find(c => c.id === id) || {}).name || "Toni";
 
-async function load() { S = await api("state"); settled(render); }
-async function save(patch) {
-  try { S = await api("patch", patch); settled(render); toast("Saved"); }
-  catch (e) { toast(e.message, true); load(); }
+// Saves go one at a time. Leaving a number box by clicking a switch makes two at once, and if the answers came
+// back in the other order the page would show the older one.
+let saving = Promise.resolve(), saves = 0;
+async function load() { await saving; const n = saves, s = await api("state"); if (n === saves) { S = s; settled(render); } }
+function save(patch) {
+  saves++;
+  return saving = saving.then(async () => {
+    try { S = await api("patch", patch); settled(render); toast("Saved"); }
+    catch (e) { toast(e.message, true); setTimeout(() => load().catch(() => {}), 0); }
+  });
 }
 async function act(name, body, msg) {
+  await saving;
   try { const r = await api("action", Object.assign({ name }, body)); S = r.state || S; render(); if (msg) toast(msg); return r; }
   catch (e) { toast(e.message, true); }
 }
@@ -311,8 +311,8 @@ const VIEWS = {
         ${row("reminders", "Reminders", c.mode === "timer" ? "Every " + minLabel(c.cooldownMinutes) : "While Claude Code works")}
         ${c.workHours.enabled ? row("reminders", "Work hours", daysLabel(c.workHours.days) + ", " + esc(c.workHours.start) + " to " + esc(c.workHours.end)) : ""}
         ${row("stretches", "Focus", f ? f.title : "Custom mix")}
-        ${row("drink", "Drink reminders", nudgeRow("drink"))}
-        ${row("posture", "Posture checks", nudgeRow("posture"))}
+        ${row("reminders", "Drink reminders", nudgeRow("drink"))}
+        ${row("reminders", "Posture checks", nudgeRow("posture"))}
         ${row("achievements", "Achievements", (S.achievements || []).filter(a => a.unlocked).length + " of " + (S.achievements || []).length)}
         ${row("look", "Stretch buddy", S.casts.find(x => x.id === c.character).fullName)}
         ${row("claude", "Claude Code", S.connected ? "Connected" : "Not connected")}
@@ -347,7 +347,7 @@ const VIEWS = {
         <button class="opt" role="radio" aria-checked="${!timer}" data-mode="claude" data-k="mode-claude"><span class="dot"></span><span><div class="t">While Claude Code works</div><div class="d">Only if you use Claude Code: a stretch pops up while Claude is busy, so you stretch while you wait. Needs a link to Claude Code.</div></span></button>
       </div>
       ${!timer && !S.connected ? `<div class="card" style="margin-top:12px;padding:14px 16px;display:flex;gap:12px;align-items:center"><div class="grow"><div class="label" style="font-weight:600">Not connected to Claude Code yet</div><div class="hint muted small">Cards won't appear in this mode until you connect.</div></div><button class="btn sm primary" data-go="claude">Connect…</button></div>` : ""}
-      <div class="sect"><h3>Timing</h3></div>
+      <div class="sect"><h3>Stretches</h3></div>
       <div class="group">
         <div class="row"><div class="grow"><div class="label">${timer ? "Remind me every" : "At most once every"}</div><div class="hint">${timer ? "Time between stretches while you're active." : "Keeps cards from piling up."}</div></div>
           <div class="stepper"><button class="btn" aria-label="Less" data-step="-5">−</button><input class="input num" id="cd" data-k="cd" type="number" min="1" max="1440" value="${c.cooldownMinutes}" aria-label="Minutes"><button class="btn" aria-label="More" data-step="5">+</button><span class="muted">min</span></div></div>
@@ -355,7 +355,10 @@ const VIEWS = {
         ${timer ? "" : `<div class="row"><div class="grow"><div class="label">Show a card after</div><div class="hint">How long Claude must be working first.</div></div>${chips("delaySeconds", [10, 15, 30, 60], c.delaySeconds, v => v + " sec")}</div>`}
         <div class="row"><div class="grow"><div class="label">Snooze for</div><div class="hint">What the Snooze button on a card does.</div></div>${chips("snoozeMinutes", [5, 10, 15, 30], c.snoozeMinutes, minLabel)}</div>
       </div>
-      <div class="sect"><h3>Keep out of the way</h3></div>
+      <div class="sect"><h3>Drink and posture</h3></div>
+      <div class="group">${nudgeRows("drink")}${nudgeRows("posture")}</div>
+      <p class="small faint" style="margin-top:8px">These have their own timing, separate from stretches.</p>
+      <div class="sect"><h3>Keep out of the way</h3><p class="small muted">Applies to every reminder.</p></div>
       <div class="group">
         ${toggle("work", c.workHours.enabled, "Only in my work hours", "No cards on days off or outside these times. Days off never break a streak.")}
         ${c.workHours.enabled ? `<div class="sub">${dayChips(c.workHours.days)}<div class="times" style="margin-top:10px"><input class="input num" type="time" data-k="ws" id="ws" value="${esc(c.workHours.start)}" aria-label="Work starts"><span class="muted">to</span><input class="input num" type="time" data-k="we" id="we" value="${esc(c.workHours.end)}" aria-label="Work ends"></div></div>` : ""}
@@ -375,9 +378,6 @@ const VIEWS = {
       ${exGroups(S.exercises).map(([name, items]) => `<div class="small muted" style="margin:14px 2px 6px;font-weight:600">${name}</div><div class="group ex">${items.map(e => `<div class="exrow"><label><input type="checkbox" data-ex="${esc(e.id)}" data-k="ex-${esc(e.id)}" ${on.has(e.id) ? "checked" : ""} ${on.has(e.id) && on.size === 1 ? "disabled" : ""}><span>${esc(e.name)}${(c.skipExercises || []).includes(e.id) && !on.has(e.id) ? ' <span class="faint small">hidden</span>' : ""}</span></label><button data-view="${esc(e.id)}" data-k="view-${esc(e.id)}" aria-label="See ${esc(e.name)}">See it</button></div>`).join("")}</div>`).join("")}
       <p class="small faint" style="margin-top:10px">At least one exercise stays on. “Hidden” ones are those you asked not to see again on a card: tick one to bring it back.</p>` };
   },
-
-  drink() { return nudgePane("drink"); },
-  posture() { return nudgePane("posture"); },
 
   look() {
     const c = S.config;
@@ -563,7 +563,9 @@ document.addEventListener("change", e => {
 // The window stays open for a while: keep the "next stretch", counts and badges fresh. It only redraws when
 // something is different.
 async function refresh() {
-  const n = await api("state");
+  await saving;
+  const before = saves, n = await api("state");
+  if (before !== saves) return; // something was saved meanwhile, so this is out of date
   if (JSON.stringify(n) !== JSON.stringify(S)) { S = n; settled(render); }
 }
 setInterval(() => { if (!document.hidden && !$("#modal").innerHTML && !(document.activeElement && document.activeElement.tagName === "INPUT")) refresh().catch(() => {}); }, 5000);

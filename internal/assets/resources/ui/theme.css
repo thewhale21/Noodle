@@ -62,7 +62,7 @@ button, input, select { font: inherit; color: inherit; }
 .card + .card, .stack > * + * { margin-top: 14px; }
 .group { background: var(--bg); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
 .row { display: flex; align-items: center; gap: 16px; padding: 14px 16px; min-height: 56px; }
-.row + .row { border-top: 1px solid var(--line); }
+.row + .row, .sub + .row { border-top: 1px solid var(--line); }
 .row .grow { flex: 1; min-width: 0; }
 .row .label { font-weight: 600; }
 .row .hint { color: var(--muted); font-size: 12px; line-height: 16px; margin-top: 2px; }
