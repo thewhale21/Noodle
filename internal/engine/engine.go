@@ -25,6 +25,7 @@ type Env struct {
 	IdleSeconds func() float64 // seconds since the last keyboard or mouse input
 	OnCall      func() bool    // some app is using the mic or camera
 	FullScreen  func() bool    // a full-screen window or a presentation is up
+	Locked      func() bool    // the PC is locked or showing its screen saver
 	Debug       func(string)
 }
 
@@ -69,8 +70,11 @@ type Engine struct {
 	timerSince      time.Time
 	nudgeSince      map[string]time.Time // when each drink/posture reminder last restarted its interval
 	nudgeCount      map[string]int       // how many of each have been shown, to rotate the wording
-	lastCard        time.Time            // when any card last opened or closed, so reminders don't stack
-	queue           []string             // cards asked for while another was up: "stretch", "drink" or "posture"
+	lastTick        time.Time            // the clock on the wall at the last tick, to notice the PC sleeping
+	lastSave        time.Time
+	away            bool      // said so in the log already
+	lastCard        time.Time // when any card last opened or closed, so reminders don't stack
+	queue           []string  // cards asked for while another was up: "stretch", "drink" or "posture"
 	drainPending    bool
 	update          *UpdateOffer // the new version being asked about, while its card is up or queued
 	quit            chan struct{}
@@ -85,6 +89,7 @@ func New(st *store.Store, card Card, env Env) *Engine {
 		nudgeSince: map[string]time.Time{store.NudgeDrink: now, store.NudgePosture: now},
 		nudgeCount: map[string]int{}}
 	e.seedAchievements()
+	e.restoreTimers(now)
 	return e
 }
 
@@ -109,6 +114,9 @@ func (e *Engine) Stop() {
 	case <-e.quit:
 	default:
 		close(e.quit)
+		e.mu.Lock()
+		e.saveTimers(time.Now())
+		e.mu.Unlock()
 	}
 }
 
@@ -354,6 +362,15 @@ func (e *Engine) TimerTick() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	idle := e.idle()
+	now := time.Now().Round(0) // the wall clock: the other one may stop while the PC sleeps
+	if !e.lastTick.IsZero() && now.Sub(e.lastTick) >= secs(IdleBreakSeconds) {
+		e.debug("the PC was asleep for %s, starting the timers again", now.Sub(e.lastTick).Round(time.Second))
+		idle = max(idle, IdleBreakSeconds)
+	}
+	e.lastTick = now
+	if now.Sub(e.lastSave) >= time.Minute {
+		defer func() { e.saveTimers(now) }()
+	}
 	if idle >= IdleBreakSeconds { // a real break counts as a drink, a stretch and a posture reset
 		now := time.Now()
 		for k := range e.nudgeSince {
@@ -379,12 +396,14 @@ func (e *Engine) stretchTick(idle float64) bool {
 		return false
 	}
 	if idle >= IdleBreakSeconds {
-		if time.Since(e.timerSince) > time.Second {
+		if !e.away {
 			e.debug("away %ds, timer restarts when you're back", int(idle))
 		}
+		e.away = true
 		e.timerSince = time.Now()
 		return false
 	}
+	e.away = false
 	if time.Now().Before(due) || e.current != nil || e.welcomeShowing || e.delayTimer != nil {
 		return false
 	}
@@ -410,7 +429,7 @@ func (e *Engine) blockedReason(now time.Time) string {
 	c, s := e.Store.Config(), e.Store.State()
 	r := e.holding(now)
 	switch {
-	case r != "" && r != OnCall && r != FullScreen:
+	case r != "" && !passing(r):
 		return r
 	case s.NextAllowed != nil && s.NextAllowed.After(now):
 		return "cooldown"
@@ -429,7 +448,10 @@ const OutsideHours = "outside your hours"
 const (
 	OnCall     = "on a call"
 	FullScreen = "full screen"
+	Locked     = "locked"
 )
+
+func passing(reason string) bool { return reason == OnCall || reason == FullScreen || reason == Locked }
 
 // holding is why no card of any kind should pop up by itself right now (paused, quiet hours, outside work hours, on a call, full screen), or "".
 func (e *Engine) holding(now time.Time) string {
@@ -441,6 +463,8 @@ func (e *Engine) holding(now time.Time) string {
 		return "quiet hours"
 	case !c.WorkHours.Contains(now):
 		return OutsideHours
+	case e.Env.Locked != nil && e.Env.Locked():
+		return Locked
 	case c.HoldDuringCalls && e.Env.OnCall != nil && e.Env.OnCall():
 		return OnCall
 	case c.HoldFullScreen && e.Env.FullScreen != nil && e.Env.FullScreen():

@@ -531,3 +531,25 @@ func (s *Store) writeJSON(path string, v any) {
 		s.Debug("rename " + filepath.Base(path) + " failed: " + err.Error())
 	}
 }
+
+// Timers is when each reminder last started its interval, kept so they can carry on after a restart.
+type Timers struct {
+	Seen    time.Time `json:"seen"` // when this was written
+	Stretch time.Time `json:"stretch"`
+	Drink   time.Time `json:"drink"`
+	Posture time.Time `json:"posture"`
+}
+
+func (s *Store) timersPath() string { return filepath.Join(s.Dir, "timers.json") }
+
+func (s *Store) SaveTimers(t Timers) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.writeJSON(s.timersPath(), t)
+}
+
+func (s *Store) LoadTimers() (Timers, bool) {
+	var t Timers
+	b, err := os.ReadFile(s.timersPath())
+	return t, err == nil && json.Unmarshal(b, &t) == nil
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1
+
+- Timers and snoozes carry on after a quick restart, such as an update, instead of starting again. Closed for 5 minutes or more counts as a break.
+- Cards wait while the PC is locked, rather than coming and going behind the lock screen.
+- Waking the PC from sleep starts a fresh interval, so a card doesn't appear the moment you open the lid.
+
 ## 0.10.0
 
 - Cards wait while something is full screen: a presentation, a video or a game. Switch it off in Settings > Reminders.

@@ -747,3 +747,54 @@ func TestHolidayPausesAndResumes(t *testing.T) {
 		t.Fatalf("still away: %+v", st.State().Holidays)
 	}
 }
+
+func TestTimersCarryOnAfterARestart(t *testing.T) {
+	e, _, st := setup(t, func(c *store.Config) { c.Mode, c.CooldownMinutes = "timer", 20 })
+	e.timerSince = time.Now().Add(-15 * time.Minute)
+	e.nudgeSince[store.NudgeDrink] = time.Now().Add(-40 * time.Minute)
+	e.Stop()
+	again := New(st, &fakeCard{}, Env{})
+	if d := time.Until(again.TimerDue()); d < 4*time.Minute || d > 5*time.Minute+time.Second {
+		t.Fatalf("due in %v, want 5 min", d)
+	}
+	if d := time.Since(again.nudgeSince[store.NudgeDrink]); d < 39*time.Minute {
+		t.Fatalf("drink restarted: %v", d)
+	}
+	// gone for longer than a break: a fresh start
+	st.SaveTimers(store.Timers{Seen: time.Now().Add(-10 * time.Minute), Stretch: time.Now().Add(-25 * time.Minute)})
+	if d := time.Until(New(st, &fakeCard{}, Env{}).TimerDue()); d < 19*time.Minute {
+		t.Fatalf("due in %v after a long gap", d)
+	}
+}
+
+func TestSnoozeSurvivesARestart(t *testing.T) {
+	e, _, st := setup(t, func(c *store.Config) { c.Mode, c.CooldownMinutes, c.SnoozeMinutes = "timer", 60, 10 })
+	e.HandleEvent("show")
+	e.HandleAction("snooze")
+	e.Stop()
+	if d := time.Until(New(st, &fakeCard{}, Env{}).TimerDue()); d < 9*time.Minute || d > 10*time.Minute+time.Second {
+		t.Fatalf("due in %v, want 10 min", d)
+	}
+}
+
+func TestLockedHoldsAndSleepIsABreak(t *testing.T) {
+	locked := true
+	e, fc, _ := setup(t, func(c *store.Config) { c.Mode, c.CooldownMinutes = "timer", 20 })
+	e.Env.Locked = func() bool { return locked }
+	e.timerSince = time.Now().Add(-time.Hour)
+	e.TimerTick()
+	if fc.nShows() != 0 {
+		t.Fatal("card shown behind the lock screen")
+	}
+	locked = false
+	e.lastTick = time.Now().Add(-30 * time.Minute) // the lid was shut
+	e.TimerTick()
+	if d := time.Until(e.TimerDue()); fc.nShows() != 0 || d < 19*time.Minute {
+		t.Fatalf("shows %d, due in %v: waking up should start a new interval", fc.nShows(), d)
+	}
+	e.timerSince = time.Now().Add(-time.Hour)
+	e.TimerTick()
+	if fc.nShows() != 1 {
+		t.Fatal("never came back")
+	}
+}

@@ -82,13 +82,21 @@ func anyInUse(path string, depth int) bool {
 	return false
 }
 
+// userState is what Windows says about whether now is a good time for a notification.
+func userState() uint32 {
+	var state uint32
+	if hr, _, _ := shell32.NewProc("SHQueryUserNotificationState").Call(uintptr(unsafe.Pointer(&state))); hr != 0 {
+		return 0
+	}
+	return state
+}
+
 // FullScreen reports whether something is full screen (a game, a video, a slide show) or Windows is in
 // presentation mode, which is when Windows holds its own notifications too.
-func FullScreen() bool {
-	var state uint32
-	hr, _, _ := shell32.NewProc("SHQueryUserNotificationState").Call(uintptr(unsafe.Pointer(&state)))
-	return hr == 0 && state >= 2 && state <= 4 // busy, full-screen 3D, presentation mode
-}
+func FullScreen() bool { s := userState(); return s >= 2 && s <= 4 } // busy, full-screen 3D, presentation mode
+
+// Locked reports whether the PC is locked, showing its screen saver, or switched to another user.
+func Locked() bool { return userState() == 1 } // QUNS_NOT_PRESENT
 
 // ---- Registry writes ----
 

@@ -146,7 +146,7 @@ func runApp(openSettings, justUpdated bool) {
 		Screen: func() string { return st.Config().Screen }, AnimationsOff: func() bool { return !win.AnimationsOn() }})
 	host.Debug = log.Log
 	host.AnimationsOff = func() bool { return !win.AnimationsOn() }
-	eng := engine.New(st, host, engine.Env{IdleSeconds: win.IdleSeconds, OnCall: win.CallInProgress, FullScreen: win.FullScreen, Debug: log.Log})
+	eng := engine.New(st, host, engine.Env{IdleSeconds: win.IdleSeconds, OnCall: win.CallInProgress, FullScreen: win.FullScreen, Locked: win.Locked, Debug: log.Log})
 	host.OnAction = eng.HandleAction
 
 	exe, _ := os.Executable()
