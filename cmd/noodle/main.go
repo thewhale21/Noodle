@@ -28,7 +28,7 @@ import (
 	"noodle/internal/win"
 )
 
-var version = "0.10.1-dev"
+var version = "0.10.2-dev"
 
 func goarch() string { return runtime.GOARCH }
 
