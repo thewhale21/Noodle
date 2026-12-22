@@ -358,11 +358,23 @@ func (e *Engine) idle() float64 {
 	return e.Env.IdleSeconds()
 }
 
+// awayFor is how long nobody has been there, in seconds. A locked PC is a break straight away. An unlocked one
+// that isn't being touched may just be playing a video, so that only counts if the settings say so.
+func (e *Engine) awayFor() float64 {
+	if e.Env.Locked != nil && e.Env.Locked() {
+		return IdleBreakSeconds
+	}
+	if e.Store.Config().IdleBreak {
+		return e.idle()
+	}
+	return 0
+}
+
 func (e *Engine) TimerTick() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	idle := e.idle()
 	now := time.Now().Round(0) // the wall clock: the other one may stop while the PC sleeps
+	idle := e.awayFor()
 	if !e.lastTick.IsZero() && now.Sub(e.lastTick) >= secs(IdleBreakSeconds) {
 		e.debug("the PC was asleep for %s, starting the timers again", now.Sub(e.lastTick).Round(time.Second))
 		idle = max(idle, IdleBreakSeconds)
@@ -397,7 +409,7 @@ func (e *Engine) stretchTick(idle float64) bool {
 	}
 	if idle >= IdleBreakSeconds {
 		if !e.away {
-			e.debug("away %ds, timer restarts when you're back", int(idle))
+			e.debug("a break (PC locked, asleep or idle), timers restart when you're back")
 		}
 		e.away = true
 		e.timerSince = time.Now()

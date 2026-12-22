@@ -107,6 +107,7 @@ type patchT struct {
 	Announce         *bool       `json:"announce"`
 	HoldDuringCalls  *bool       `json:"holdDuringCalls"`
 	HoldFullScreen   *bool       `json:"holdFullScreen"`
+	IdleBreak        *bool       `json:"idleBreak"`
 	Focus            *string     `json:"focus"`
 	CheckUpdates     *bool       `json:"checkUpdates"`
 	Drink            *nudgePatch `json:"drink"`
@@ -210,6 +211,9 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 	}
 	if err := p.Posture.apply("posture", &c.Posture); err != nil {
 		return c, err
+	}
+	if p.IdleBreak != nil {
+		c.IdleBreak = *p.IdleBreak
 	}
 	if p.HoldFullScreen != nil {
 		c.HoldFullScreen = *p.HoldFullScreen

@@ -75,6 +75,7 @@ type Config struct {
 	Entrance                 string     `json:"entrance"` // kept for compatibility; the Windows app always slides in
 	Announce                 bool       `json:"announce"`
 	HoldDuringCalls          bool       `json:"holdDuringCalls"`
+	IdleBreak                bool       `json:"idleBreak"`                // 5 minutes without the keyboard or mouse is a break too, not only a locked PC
 	HoldFullScreen           bool       `json:"holdFullScreen"`           // nothing pops up over a full-screen window
 	HoldDuringCalendarEvents bool       `json:"holdDuringCalendarEvents"` // not supported on Windows, kept so shared configs round-trip
 	Focus                    string     `json:"focus"`

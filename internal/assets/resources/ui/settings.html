@@ -423,6 +423,7 @@ const VIEWS = {
         ${toggle("work", c.workHours.enabled, "Only in my work hours", "No cards on days off or outside these times. Days off never break a streak.")}
         ${c.workHours.enabled ? `<div class="sub">${dayChips(c.workHours.days)}<div class="times" style="margin-top:10px"><input class="input num" type="time" data-k="ws" id="ws" value="${esc(c.workHours.start)}" aria-label="Work starts"><span class="muted">to</span><input class="input num" type="time" data-k="we" id="we" value="${esc(c.workHours.end)}" aria-label="Work ends"></div></div>` : ""}
         ${toggle("holdDuringCalls", c.holdDuringCalls, "Hold during calls", "No cards while your microphone or camera is in use.")}
+        ${toggle("idleBreak", c.idleBreak, "Treat 5 idle minutes as a break", "Locking your PC always counts as a break, and the timers start again when you're back. Turn this on if you don't usually lock it.")}
         ${toggle("holdFullScreen", c.holdFullScreen, "Hold while something is full screen", "No cards over a presentation, a video or a game.")}
         ${toggle("quiet", c.quietHours.enabled, "Quiet hours", "No cards between these times.", c.quietHours.enabled ? `<div class="times"><input class="input num" type="time" data-k="qs" id="qs" value="${esc(c.quietHours.start)}" aria-label="Quiet from"><span class="muted">to</span><input class="input num" type="time" data-k="qe" id="qe" value="${esc(c.quietHours.end)}" aria-label="Quiet until"></div>` : "")}
       </div>` };

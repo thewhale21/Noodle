@@ -251,7 +251,7 @@ func TestPausedPromptDoesNotShow(t *testing.T) {
 
 func TestTimerMode(t *testing.T) {
 	idle := 0.0
-	e, fc, st := setup(t, func(c *store.Config) { c.Mode = "timer"; c.CooldownMinutes = 0.001 }) // 60 ms
+	e, fc, st := setup(t, func(c *store.Config) { c.Mode = "timer"; c.CooldownMinutes = 0.001; c.IdleBreak = true }) // 60 ms
 	e.Env.IdleSeconds = func() float64 { return idle }
 
 	e.HandleEvent("prompt") // the hooks are ignored in timer mode
@@ -796,5 +796,40 @@ func TestLockedHoldsAndSleepIsABreak(t *testing.T) {
 	e.TimerTick()
 	if fc.nShows() != 1 {
 		t.Fatal("never came back")
+	}
+}
+
+func TestLockingIsABreak(t *testing.T) {
+	idle, locked := 1200.0, false
+	e, fc, st := setup(t, func(c *store.Config) { c.Mode, c.CooldownMinutes, c.Drink.Enabled = "timer", 20, true })
+	e.Env.IdleSeconds = func() float64 { return idle }
+	e.Env.Locked = func() bool { return locked }
+	resets := func() bool {
+		e.timerSince = time.Now().Add(-10 * time.Minute)
+		e.nudgeSince[store.NudgeDrink] = e.timerSince
+		e.TimerTick()
+		stretch, drink := time.Since(e.timerSince) < time.Minute, time.Since(e.nudgeSince[store.NudgeDrink]) < time.Minute
+		if stretch != drink {
+			t.Fatalf("stretch restarted: %v, drink restarted: %v", stretch, drink)
+		}
+		return stretch
+	}
+	if resets() {
+		t.Fatal("20 minutes of video counted as a break")
+	}
+	locked, idle = true, 5
+	if !resets() {
+		t.Fatal("a locked PC is a break straight away")
+	}
+	locked, idle = false, 1200
+	st.Update(func(c *store.Config) { c.IdleBreak = true })
+	if !resets() {
+		t.Fatal("idle should count when it's switched on")
+	}
+	st.Update(func(c *store.Config) { c.IdleBreak = false })
+	e.timerSince = time.Now().Add(-21 * time.Minute)
+	e.TimerTick()
+	if fc.nShows() != 1 {
+		t.Fatal("no card while watching a video")
 	}
 }

@@ -96,7 +96,31 @@ func userState() uint32 {
 func FullScreen() bool { s := userState(); return s >= 2 && s <= 4 } // busy, full-screen 3D, presentation mode
 
 // Locked reports whether the PC is locked, showing its screen saver, or switched to another user.
-func Locked() bool { return userState() == 1 } // QUNS_NOT_PRESENT
+func Locked() bool { return userState() == 1 || sessionLocked() } // QUNS_NOT_PRESENT
+
+var (
+	wtsapi32                    = syscall.NewLazyDLL("wtsapi32.dll")
+	pWTSQuerySessionInformation = wtsapi32.NewProc("WTSQuerySessionInformationW")
+	pWTSFreeMemory              = wtsapi32.NewProc("WTSFreeMemory")
+)
+
+// sessionLocked asks Windows' session manager whether this sign-in is locked.
+func sessionLocked() bool {
+	var info *struct { // WTSINFOEXW, as far as we need it
+		level     uint32
+		_         uint32
+		sessionID uint32
+		state     uint32
+		flags     int32 // 0 locked, 1 unlocked, -1 unknown
+	}
+	var n uint32
+	ok, _, _ := pWTSQuerySessionInformation.Call(0, 0xFFFFFFFF, 25, uintptr(unsafe.Pointer(&info)), uintptr(unsafe.Pointer(&n))) // this session, WTSSessionInfoEx
+	if ok == 0 || info == nil {
+		return false
+	}
+	defer pWTSFreeMemory.Call(uintptr(unsafe.Pointer(info)))
+	return n >= 20 && info.level == 1 && info.flags == 0
+}
 
 // ---- Registry writes ----
 

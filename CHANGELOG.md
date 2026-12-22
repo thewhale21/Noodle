@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.2
+
+- Locking your PC now counts as a break, and the timers start again when you're back. Not touching the keyboard or mouse no longer does, so reminders keep coming while you watch a video.
+- If you don't usually lock your PC, turn on "Treat 5 idle minutes as a break" in Settings > Reminders to keep the old behaviour.
+
 ## 0.11.1
 
 - "Open settings" at the end of the installer now closes the installer and opens Settings in its place.
