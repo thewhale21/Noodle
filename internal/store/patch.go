@@ -106,6 +106,7 @@ type patchT struct {
 	ExpandSteps      *bool       `json:"expandSteps"`
 	Announce         *bool       `json:"announce"`
 	HoldDuringCalls  *bool       `json:"holdDuringCalls"`
+	HoldFullScreen   *bool       `json:"holdFullScreen"`
 	Focus            *string     `json:"focus"`
 	CheckUpdates     *bool       `json:"checkUpdates"`
 	Drink            *nudgePatch `json:"drink"`
@@ -210,6 +211,9 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 	if err := p.Posture.apply("posture", &c.Posture); err != nil {
 		return c, err
 	}
+	if p.HoldFullScreen != nil {
+		c.HoldFullScreen = *p.HoldFullScreen
+	}
 	if p.HoldDuringCalls != nil {
 		c.HoldDuringCalls = *p.HoldDuringCalls
 	}
@@ -237,6 +241,7 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 			}
 		}
 		c.Focus = s.focusFor(want)
+		c.SkipExercises = slices.DeleteFunc(slices.Clone(c.SkipExercises), func(id string) bool { return want[id] }) // ticked again
 	case p.Focus != nil:
 		f := Focus(*p.Focus)
 		if !f.Valid() {

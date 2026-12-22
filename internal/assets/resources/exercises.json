@@ -111,7 +111,7 @@
     "durationSeconds": 40,
     "figure": "figures/calf-raise.svg",
     "steps": [
-      "Stand tall with your feet hip-width apart. Rest a hand on your desk or a wall for balance.",
+      "Stand tall with your feet hip-width apart. Rest a hand on your desk or a wall if you'd like the balance.",
       "Press through the balls of your feet and rise up as high as you can onto your toes.",
       "Pause for a second at the top.",
       "Lower slowly, taking about 2 seconds, until your heels touch down. Do 20."
@@ -156,7 +156,7 @@
     "durationSeconds": 40,
     "figure": "figures/wrist-circles.svg",
     "steps": [
-      "Hold your arms out in front of you or bend your elbows with your hands up. Make loose fists.",
+      "Bend your elbows with your hands up in front of you, and make loose fists.",
       "Slowly draw big circles with your fists, moving only your wrists.",
       "Do 10 circles one way, then 10 the other way.",
       "Shake your hands out when you finish."
@@ -186,7 +186,7 @@
     "durationSeconds": 15,
     "figure": "figures/hand-shake.svg",
     "steps": [
-      "Let your arms hang or bend your elbows a little.",
+      "Bend your elbows a little and let your hands go floppy.",
       "Relax your hands completely and shake them out, like flicking off water.",
       "Keep going for about 15 seconds, then let them rest."
     ],
@@ -269,14 +269,14 @@
   },
   {
     "id": "twist",
-    "name": "Seated twist",
+    "name": "Upper body twist",
     "instruction": "Turn your upper body to look over one shoulder.",
     "spec": "15 sec each side",
     "durationSeconds": 40,
     "figure": "figures/twist.svg",
     "steps": [
       "Sit or stand tall with your feet flat and your hips facing forward.",
-      "Slowly turn your chest and head to look over one shoulder. Rest a hand on the chair back or the opposite knee if you like.",
+      "Slowly turn your chest and head to look over one shoulder. Keep your hips still.",
       "Hold for about 15 seconds, breathing normally.",
       "Return to the middle and turn the other way."
     ],
@@ -320,7 +320,7 @@
     "durationSeconds": 20,
     "figure": "figures/forward-fold.svg",
     "steps": [
-      "Stand with your feet hip-width apart and your knees slightly bent.",
+      "Stand with your feet hip-width apart and your knees soft.",
       "Hinge forward from your hips and let your head and arms hang toward the floor.",
       "Hold for about 20 seconds, breathing slowly. Let your back and neck be heavy.",
       "Rise slowly, rolling up one bone at a time."
@@ -365,7 +365,7 @@
     "durationSeconds": 30,
     "figure": "figures/eye-circles.svg",
     "steps": [
-      "Sit comfortably and keep your head still.",
+      "Sit or stand comfortably and keep your head still.",
       "Look up, then slowly circle your eyes clockwise as if tracing a big clock face.",
       "Do 5 slow circles, then 5 the other way.",
       "Close your eyes for a moment and then blink a few times."
@@ -455,7 +455,7 @@
     "durationSeconds": 50,
     "figure": "figures/quad.svg",
     "steps": [
-      "Stand tall near your desk or a wall and hold on for balance.",
+      "Stand tall. Hold your desk or a wall, or put one arm out for balance.",
       "Bend one knee and hold that foot behind you with the same-side hand.",
       "Keep your knees close together and your hips tucked slightly under. Hold for 20 seconds.",
       "Lower and swap sides."
@@ -485,8 +485,8 @@
     "durationSeconds": 50,
     "figure": "figures/hamstring.svg",
     "steps": [
-      "Stand facing your desk and place one heel a short step in front of you with your toes pointing up.",
-      "Keep that leg straight and hinge forward from your hips with a long back.",
+      "Stand tall and place one heel a short step in front of you with your toes pointing up.",
+      "Keep that leg straight, bend the other knee a little and hinge forward from your hips with a long back.",
       "Reach your hands toward your shin until you feel a stretch behind your thigh. Hold for 20 seconds.",
       "Stand up and swap legs."
     ],
@@ -500,7 +500,7 @@
     "durationSeconds": 45,
     "figure": "figures/ankle.svg",
     "steps": [
-      "Hold your desk for balance and lift one foot just off the floor.",
+      "Put your hands on your hips, or hold your desk for balance, and lift one foot just off the floor.",
       "Slowly draw big circles with your toes, moving only your ankle.",
       "Do 10 circles one way, then 10 the other.",
       "Swap feet."
@@ -530,7 +530,7 @@
     "durationSeconds": 50,
     "figure": "figures/figure-four.svg",
     "steps": [
-      "Hold your desk or a wall for balance.",
+      "Stand with your hands on your hips, or hold a desk or wall for balance.",
       "Cross one ankle over the opposite knee so your legs make a figure four.",
       "Bend your standing knee and sit your hips back until you feel a stretch in the outside of your hip. Hold for 20 seconds.",
       "Lower and swap sides."

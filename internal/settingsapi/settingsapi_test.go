@@ -31,6 +31,8 @@ func (f *fakeSys) Pause(t *time.Time)      { f.paused = t }
 func (f *fakeSys) ShowNow()                { f.shown++ }
 func (f *fakeSys) ShowNudge(kind string)   { f.shown++ }
 func (f *fakeSys) Screens() []Screen       { return nil }
+func (f *fakeSys) ShowExercise(string)     {}
+func (f *fakeSys) Holiday(time.Time)       {}
 func (f *fakeSys) Intro()                  {}
 func (f *fakeSys) ShowSummary()            {}
 func (f *fakeSys) RestartTimer()           { f.restart++ }

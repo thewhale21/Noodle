@@ -11,7 +11,7 @@ func at(day, hour int) time.Time { return time.Date(2026, 3, day, hour, 30, 0, 0
 
 func de(t time.Time, id string) store.DoneEvent { return store.DoneEvent{T: t, Exercise: id} }
 
-func everyDay(time.Weekday) bool { return true }
+func everyDay(time.Time) bool { return true }
 
 func ids(defs []Def) map[string]bool {
 	m := map[string]bool{}
@@ -103,7 +103,7 @@ func TestSmallHoursAreLateNotEarly(t *testing.T) {
 }
 
 func TestDaysOffDontBreakAStreak(t *testing.T) {
-	week := store.DefaultConfig().WorkDay
+	week := func(t time.Time) bool { return store.DefaultConfig().WorkDay(t.Weekday()) }
 	// 2026-03-05 is a Thursday
 	ev := []store.DoneEvent{de(at(5, 9), "a"), de(at(6, 9), "a"), de(at(9, 9), "a"), de(at(10, 9), "a")}
 	if s := Compute(ev, at(10, 10), 37, week); s.Streak != 4 || s.BestStreak != 4 {

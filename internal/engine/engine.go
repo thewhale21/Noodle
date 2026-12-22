@@ -4,6 +4,7 @@ package engine
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +24,7 @@ type Card interface {
 type Env struct {
 	IdleSeconds func() float64 // seconds since the last keyboard or mouse input
 	OnCall      func() bool    // some app is using the mic or camera
+	FullScreen  func() bool    // a full-screen window or a presentation is up
 	Debug       func(string)
 }
 
@@ -120,7 +122,7 @@ func (e *Engine) changed() {
 
 // ---- Page actions ----
 
-// HandleAction takes what the card page reports: start, done, snooze, swap, stop, howto, hover:on/off,
+// HandleAction takes what the card page reports: start, done, snooze, swap, never, stop, howto, hover:on/off,
 // welcome-close, welcome-try, focus:<id>, and window-closed (the window was closed by hand).
 func (e *Engine) HandleAction(action string) {
 	e.mu.Lock()
@@ -134,6 +136,8 @@ func (e *Engine) HandleAction(action string) {
 		e.finish("snoozed")
 	case action == "swap":
 		e.swap()
+	case action == "never":
+		e.never()
 	case action == "stop":
 		e.finish("stopped")
 	case action == "howto":
@@ -194,6 +198,10 @@ func (e *Engine) HandleEvent(name string) {
 		e.showNudge(store.NudgeDrink)
 	case "show-" + store.NudgePosture:
 		e.showNudge(store.NudgePosture)
+	default:
+		if id, ok := strings.CutPrefix(name, "show:"); ok {
+			e.showExercise(id)
+		}
 	}
 }
 
@@ -282,6 +290,10 @@ func (e *Engine) drainQueue() {
 		case SummaryID:
 			e.showSummary()
 		default:
+			if id, ok := strings.CutPrefix(kind, "show:"); ok {
+				e.showExercise(id)
+				return
+			}
 			e.showNudge(kind)
 		}
 	})
@@ -398,7 +410,7 @@ func (e *Engine) blockedReason(now time.Time) string {
 	c, s := e.Store.Config(), e.Store.State()
 	r := e.holding(now)
 	switch {
-	case r != "" && r != "on a call":
+	case r != "" && r != OnCall && r != FullScreen:
 		return r
 	case s.NextAllowed != nil && s.NextAllowed.After(now):
 		return "cooldown"
@@ -413,7 +425,13 @@ func (e *Engine) blockedReason(now time.Time) string {
 // OutsideHours is the reason given on days off and outside work hours.
 const OutsideHours = "outside your hours"
 
-// holding is why no card of any kind should pop up by itself right now (paused, quiet hours, outside work hours, on a call), or "".
+// Reasons that can pass at any moment, so they only matter once a card is actually due.
+const (
+	OnCall     = "on a call"
+	FullScreen = "full screen"
+)
+
+// holding is why no card of any kind should pop up by itself right now (paused, quiet hours, outside work hours, on a call, full screen), or "".
 func (e *Engine) holding(now time.Time) string {
 	c, s := e.Store.Config(), e.Store.State()
 	switch {
@@ -424,7 +442,9 @@ func (e *Engine) holding(now time.Time) string {
 	case !c.WorkHours.Contains(now):
 		return OutsideHours
 	case c.HoldDuringCalls && e.Env.OnCall != nil && e.Env.OnCall():
-		return "on a call"
+		return OnCall
+	case c.HoldFullScreen && e.Env.FullScreen != nil && e.Env.FullScreen():
+		return FullScreen
 	}
 	return ""
 }
@@ -439,11 +459,30 @@ func (e *Engine) show(subtitle string) {
 		e.debug("no exercises enabled")
 		return
 	}
-	var idx int
+	e.showAt(list, store.Pick(list, e.Store.Recent()), subtitle)
+}
+
+// showExercise shows a particular stretch now, whether or not it's switched on ("Try it" in Settings).
+func (e *Engine) showExercise(id string) {
+	i := slices.IndexFunc(e.Store.Exercises, func(x store.Exercise) bool { return x.ID == id })
+	if i < 0 {
+		return
+	}
+	if e.current != nil {
+		e.enqueue("show:" + id)
+		return
+	}
+	e.cancelDelay()
+	e.welcomeShowing = false
+	e.showAt(e.Store.Exercises, i, ManualSubtitle)
+}
+
+func (e *Engine) showAt(list []store.Exercise, idx int, subtitle string) {
+	c, recent := e.Store.Config(), e.Store.Recent()
 	now := time.Now().Truncate(time.Second)
 	e.Store.UpdateState(func(s *store.State) {
-		idx = s.RotationIndex % len(list)
-		s.RotationIndex = (idx + 1) % len(list)
+		s.Recent = recent
+		s.Remember(list[idx].ID)
 		s.LastShown = &now
 		next := now.Add(secs(c.CooldownMinutes * 60))
 		s.NextAllowed = &next
@@ -451,11 +490,16 @@ func (e *Engine) show(subtitle string) {
 	e.present(list[idx], idx+1, len(list), subtitle)
 }
 
+// another reports whether there is a different stretch to show.
+func (e *Engine) another(id string) bool {
+	return slices.ContainsFunc(e.Store.EnabledExercises(e.Store.Config()), func(x store.Exercise) bool { return x.ID != id })
+}
+
 // swap changes the stretch on the card for the next one in the rotation ("Not this one"). It isn't a snooze:
 // the card stays, and the timing with it.
 func (e *Engine) swap() {
 	ex := e.current
-	if ex == nil || e.started || isNotice(ex.ID) || store.IsNudge(ex.ID) || len(e.Store.EnabledExercises(e.Store.Config())) < 2 {
+	if ex == nil || e.started || isNotice(ex.ID) || store.IsNudge(ex.ID) || !e.another(ex.ID) {
 		return
 	}
 	e.Store.Log(ex.ID, "swapped")
@@ -465,6 +509,17 @@ func (e *Engine) swap() {
 		e.hovering = true
 		e.scheduleDismiss()
 	}
+}
+
+// never is "Don't show this again": the stretch stops coming up, and another takes its place on the card.
+func (e *Engine) never() {
+	ex := e.current
+	if ex == nil || e.started || isNotice(ex.ID) || store.IsNudge(ex.ID) || len(e.Store.EnabledExercises(e.Store.Config())) < 2 {
+		return
+	}
+	e.Store.Skip(ex.ID)
+	e.debug("%s won't be shown again", ex.ID)
+	e.swap()
 }
 
 func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
@@ -482,7 +537,7 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 		"index": index, "total": total, "doneToday": e.Store.DoneToday(),
 		"steps": steps, "tip": ex.Tip, "expand": c.ExpandSteps,
 		"snoozeMinutes": c.SnoozeMinutes, "announce": c.Announce,
-		"canSwap": total > 1,
+		"canSwap": e.another(ex.ID), "area": store.AreaOf(ex.ID).AreaName(),
 	}
 	if ex.ID == UpdateID {
 		for k, v := range updateExtras(e.update) {
@@ -683,10 +738,21 @@ func (e *Engine) finish(outcome string) {
 
 func (e *Engine) Pause(until *time.Time) {
 	e.mu.Lock()
-	e.Store.UpdateState(func(s *store.State) { s.PausedUntil = until })
-	if until != nil {
+	if until == nil {
+		e.Store.Resume(time.Now())
+	} else {
+		e.Store.UpdateState(func(s *store.State) { s.PausedUntil = until })
 		e.cancelDelay()
 	}
+	e.mu.Unlock()
+	e.changed()
+}
+
+// Holiday keeps Noodle quiet until midnight at the start of the day back, without breaking a streak.
+func (e *Engine) Holiday(back time.Time) {
+	e.mu.Lock()
+	e.Store.StartHoliday(time.Now(), back)
+	e.cancelDelay()
 	e.mu.Unlock()
 	e.changed()
 }

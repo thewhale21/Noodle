@@ -27,18 +27,20 @@ func (s appSys) DoneToday() int          { return s.a.st.DoneToday() }
 func (s appSys) NextDue() time.Time      { return s.a.eng.TimerDue() }
 func (s appSys) PausedUntil() *time.Time { return s.a.eng.PausedUntil() }
 func (s appSys) Blocked() string {
-	if r := s.a.eng.BlockedReason(time.Now()); r == "on a call" {
+	if r := s.a.eng.BlockedReason(time.Now()); r == engine.OnCall || r == engine.FullScreen {
 		return r
 	}
 	return ""
 }
-func (s appSys) Pause(t *time.Time)    { s.a.eng.Pause(t) }
-func (s appSys) ShowNow()              { s.a.eng.HandleEvent("show") }
-func (s appSys) ShowNudge(kind string) { s.a.eng.ShowNudge(kind) }
-func (s appSys) ShowSummary()          { s.a.eng.HandleEvent("show-summary") }
-func (s appSys) Intro()                { s.a.eng.ShowWelcome() }
-func (s appSys) RestartTimer()         { s.a.eng.RestartTimer() }
-func (s appSys) Login() bool           { return win.RunAtLogin() }
+func (s appSys) Pause(t *time.Time)     { s.a.eng.Pause(t) }
+func (s appSys) ShowNow()               { s.a.eng.HandleEvent("show") }
+func (s appSys) ShowNudge(kind string)  { s.a.eng.ShowNudge(kind) }
+func (s appSys) ShowSummary()           { s.a.eng.HandleEvent("show-summary") }
+func (s appSys) ShowExercise(id string) { s.a.eng.HandleEvent("show:" + id) }
+func (s appSys) Holiday(back time.Time) { s.a.eng.Holiday(back) }
+func (s appSys) Intro()                 { s.a.eng.ShowWelcome() }
+func (s appSys) RestartTimer()          { s.a.eng.RestartTimer() }
+func (s appSys) Login() bool            { return win.RunAtLogin() }
 func (s appSys) SetLogin(on bool) error {
 	return win.SetRunAtLogin(on, s.a.exe)
 }

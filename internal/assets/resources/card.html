@@ -153,6 +153,9 @@
   button.b.swap { padding: 0; width: 26px; flex: none; display: none; place-items: center; }
   button.b.swap svg { width: 14px; height: 14px; }
   .card.can-swap:not(.running):not(.finished) button.b.swap { display: grid; }
+  .never { display: none; margin-top: 10px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--accent); }
+  .never:hover { text-decoration: underline; }
+  .card.can-swap:not(.running):not(.finished) .never { display: block; }
   .card.no-snooze #secondary { display: none; }
   .card.notice .safety { display: none; }
   button.b.primary { background: var(--primary); color: var(--on-primary); }
@@ -315,6 +318,7 @@
           <h2 id="stepsHead">How to do it</h2>
           <ol id="stepList"></ol>
           <div class="tip" id="tip"><strong>Watch out.</strong> <span id="tipText"></span></div>
+          <button class="never" id="never">Don't show this one again</button>
           <div class="safety">Keep it gentle. Stop if anything hurts, tingles, or feels sharp.</div>
         </section>
       </div>
@@ -769,8 +773,8 @@
     $("name").textContent = p.name || "";
     $("instruction").textContent = p.instruction || "";
     $("spec").textContent = p.spec || "";
-    $("metaText").textContent = p.tag ? (ex.doneToday ? `${p.tag} · ${ex.doneToday} today` : p.tag) : (ex.doneToday ? `${ex.doneToday} today` : (p.total ? `${p.index} of ${p.total}` : ""));
-    $("meta").title = p.total ? `${p.index} of ${p.total} in the rotation` : "";
+    $("metaText").textContent = p.tag ? (ex.doneToday ? `${p.tag} · ${ex.doneToday} today` : p.tag) : (ex.doneToday ? `${ex.doneToday} today` : (p.area || ""));
+    $("meta").title = p.area || "";
     $("primaryLabel").textContent = p.primaryLabel || "Start";
     $("secondaryLabel").textContent = "Snooze";
     $("left").textContent = lengthLabel(ex.duration, p.spec);
@@ -1085,6 +1089,9 @@
   });
   $("swap").addEventListener("click", () => {
     if (ex.state === "ready" && phase === "in") { interacted = true; clearTimeout(nudgeTimer); send({ action: "swap" }); }
+  });
+  $("never").addEventListener("click", () => {
+    if (ex.state === "ready" && phase === "in") { interacted = true; clearTimeout(nudgeTimer); send({ action: "never" }); }
   });
   $("howto").addEventListener("click", () => setOpen(!card.classList.contains("open"), true));
   card.addEventListener("mouseenter", () => { hovering = true; interacted = true; send({ action: "hover", value: true }); });

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0
+
+- Cards wait while something is full screen: a presentation, a video or a game. Switch it off in Settings > Reminders.
+- See any exercise in Settings > Stretches: its animation, steps and a Try it now button.
+- Don't show this one again: under How to on a card. Tick it in Settings to bring it back.
+- Better variety: stretches take turns between the parts of the body, starting with the ones you haven't had for longest.
+- Holiday: stay quiet until the day you're back, without losing your streak. It's on the Overview page and the tray menu.
+- Forward fold, hip hinges, hamstring stretch and seated cat-cow are redrawn from the side so they match their steps, and the wording of several others now matches their pictures.
+
 ## 0.9.0
 
 - Noodle no longer uses Edge or Chrome windows at all. If a PC doesn't have Microsoft's WebView2 (it's part of Windows 11), Noodle says so and offers the download.

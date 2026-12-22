@@ -12,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -68,11 +69,13 @@ type Config struct {
 	WorkHours                WorkHours  `json:"workHours"`        // only run on these days and times
 	WeeklySummary            bool       `json:"weeklySummary"`    // a "your week" card on the last working day
 	EnabledExercises         []string   `json:"enabledExercises"` // nil means all
+	SkipExercises            []string   `json:"skipExercises"`    // never shown, whatever the focus ("Don't show this again")
 	Character                string     `json:"character"`
 	ExpandSteps              bool       `json:"expandSteps"`
 	Entrance                 string     `json:"entrance"` // kept for compatibility; the Windows app always slides in
 	Announce                 bool       `json:"announce"`
 	HoldDuringCalls          bool       `json:"holdDuringCalls"`
+	HoldFullScreen           bool       `json:"holdFullScreen"`           // nothing pops up over a full-screen window
 	HoldDuringCalendarEvents bool       `json:"holdDuringCalendarEvents"` // not supported on Windows, kept so shared configs round-trip
 	Focus                    string     `json:"focus"`
 	CheckUpdates             bool       `json:"checkUpdates"` // look for a new version on GitHub once a day
@@ -109,7 +112,7 @@ func DefaultConfig() Config {
 		Position: "top-right", Screen: "main", Inset: 16,
 		QuietHours: QuietHours{Start: "22:00", End: "07:00"},
 		WorkHours:  WorkHours{Days: []int{1, 2, 3, 4, 5}, Start: "09:00", End: "17:30"}, WeeklySummary: true,
-		Character: "rigatoni", Entrance: "card", HoldDuringCalls: true, Focus: string(FocusAll), CheckUpdates: true,
+		Character: "rigatoni", Entrance: "card", HoldDuringCalls: true, HoldFullScreen: true, Focus: string(FocusAll), CheckUpdates: true,
 		Drink:   Nudge{Enabled: false, EveryMinutes: 45},
 		Posture: Nudge{Enabled: false, EveryMinutes: 30},
 	}
@@ -226,7 +229,9 @@ func (f Focus) IDs() map[string]bool {
 }
 
 type State struct {
-	RotationIndex int        `json:"rotationIndex"`
+	RotationIndex int        `json:"rotationIndex"` // from before Recent; kept so older versions carry on
+	Recent        []string   `json:"recent,omitempty"`
+	Holidays      []Holiday  `json:"holidays,omitempty"`
 	LastShown     *time.Time `json:"lastShown,omitempty"`
 	NextAllowed   *time.Time `json:"nextAllowed,omitempty"`
 	PausedUntil   *time.Time `json:"pausedUntil,omitempty"`
@@ -341,18 +346,20 @@ func (s *Store) ApplyFocus(f Focus) {
 	})
 }
 
+// EnabledExercises is what can come up: the chosen ones, less any the person never wants to see. If that
+// leaves nothing (they skipped a whole area and then picked it), the choice wins.
 func (s *Store) EnabledExercises(c Config) []Exercise {
-	if c.EnabledExercises == nil {
-		return s.Exercises
-	}
-	var out []Exercise
-	for _, id := range c.EnabledExercises {
-		for _, e := range s.Exercises {
-			if e.ID == id {
+	var on, out []Exercise
+	for _, e := range s.Exercises {
+		if c.EnabledExercises == nil || slices.Contains(c.EnabledExercises, e.ID) {
+			on = append(on, e)
+			if !slices.Contains(c.SkipExercises, e.ID) {
 				out = append(out, e)
-				break
 			}
 		}
+	}
+	if len(out) == 0 {
+		return on
 	}
 	return out
 }

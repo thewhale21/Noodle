@@ -26,6 +26,8 @@ type System interface {
 	Blocked() string // "quiet hours", "on a call" or ""
 	Pause(until *time.Time)
 	ShowNow()
+	ShowExercise(id string)
+	Holiday(back time.Time)
 	ShowNudge(kind string) // a drink or posture reminder, on request
 	ShowSummary()          // the "your week" card
 	Intro()
@@ -73,8 +75,12 @@ func (a *API) changed() {
 }
 
 type exerciseInfo struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Instruction string   `json:"instruction"`
+	Spec        string   `json:"spec"`
+	Steps       []string `json:"steps"`
+	Tip         string   `json:"tip"`
 }
 type castInfo struct {
 	ID       string `json:"id"`
@@ -87,16 +93,16 @@ func (a *API) State() map[string]any {
 	c := a.Store.Config()
 	var ex []exerciseInfo
 	for _, e := range a.Store.Exercises {
-		ex = append(ex, exerciseInfo{e.ID, e.Name})
+		ex = append(ex, exerciseInfo{e.ID, e.Name, e.Instruction, e.Spec, e.Steps, e.Tip})
 	}
 	var casts []castInfo
 	for _, k := range store.Casts {
 		casts = append(casts, castInfo{string(k), k.Name(), k.FullName()})
 	}
-	if c.EnabledExercises == nil { // the page edits an explicit list
-		for _, e := range a.Store.Exercises {
-			c.EnabledExercises = append(c.EnabledExercises, e.ID)
-		}
+	on := a.Store.EnabledExercises(c) // the page edits an explicit list
+	c.EnabledExercises = nil
+	for _, e := range on {
+		c.EnabledExercises = append(c.EnabledExercises, e.ID)
 	}
 	connected, _ := a.Hooks.IsConnected(a.Exe)
 	st := map[string]any{
@@ -106,7 +112,7 @@ func (a *API) State() map[string]any {
 		"hookPath": hooks.Tilde(a.Hooks.Path), "loginOn": a.Sys.Login(),
 		"version": a.Version, "dataDir": a.DataDir, "screens": a.Sys.Screens(),
 	}
-	stats := achievements.Compute(a.Store.DoneEvents(), a.now(), len(a.Store.Exercises), c.WorkDay)
+	stats := achievements.Compute(a.Store.DoneEvents(), a.now(), len(a.Store.Exercises), a.Store.WorkDays())
 	st["achievements"] = achievements.Statuses(stats, a.Store.State().Achievements)
 	st["streak"], st["bestStreak"], st["totalStretches"] = stats.Streak, stats.BestStreak, stats.Stretches
 	if a.Updates != nil {
@@ -117,6 +123,7 @@ func (a *API) State() map[string]any {
 	now := a.now()
 	if p := a.Sys.PausedUntil(); p != nil && p.After(now) {
 		st["pausedUntil"] = p.Format(time.RFC3339)
+		st["holiday"] = a.Store.State().OnHoliday(now)
 	}
 	if c.QuietHours.Contains(now) {
 		st["blocked"] = "quiet hours"
@@ -229,6 +236,8 @@ func (a *API) action(body json.RawMessage) (any, error) {
 	var in struct {
 		Name string `json:"name"`
 		On   bool   `json:"on"`
+		ID   string `json:"id"`
+		Back string `json:"back"`
 	}
 	if err := json.Unmarshal(body, &in); err != nil {
 		return nil, err
@@ -251,6 +260,15 @@ func (a *API) action(body json.RawMessage) (any, error) {
 		n := a.now()
 		t := time.Date(n.Year(), n.Month(), n.Day()+1, 0, 0, 0, 0, n.Location())
 		a.Sys.Pause(&t)
+	case "try":
+		a.Sys.ShowExercise(in.ID)
+	case "holiday":
+		n := a.now()
+		back, err := time.ParseInLocation("2006-01-02", in.Back, n.Location())
+		if err != nil || !back.After(n) || back.After(n.AddDate(1, 0, 0)) {
+			return nil, errors.New("pick the day you're back: tomorrow or later, within a year")
+		}
+		a.Sys.Holiday(back)
 	case "resume":
 		a.Sys.Pause(nil)
 	case "login":

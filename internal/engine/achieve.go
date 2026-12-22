@@ -9,7 +9,7 @@ import (
 )
 
 func (e *Engine) stats(ev []store.DoneEvent, now time.Time) achievements.Stats {
-	return achievements.Compute(ev, now, len(e.Store.Exercises), e.Store.Config().WorkDay)
+	return achievements.Compute(ev, now, len(e.Store.Exercises), e.Store.WorkDays())
 }
 
 // seedAchievements credits what the log already earned, once, so someone who has been using Noodle for weeks

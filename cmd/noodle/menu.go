@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"noodle/internal/engine"
 	"noodle/internal/store"
 	"noodle/internal/win"
 )
@@ -15,11 +16,18 @@ func info(text string) win.MenuItem            { return win.MenuItem{Text: text,
 func sep() win.MenuItem                        { return win.MenuItem{Separator: true} }
 
 func clock(t time.Time) string {
-	day := ""
-	if t.YearDay() != time.Now().YearDay() || t.Year() != time.Now().Year() {
-		day = " tomorrow"
+	now := time.Now()
+	switch days := int(time.Date(t.Year(), t.Month(), t.Day(), 12, 0, 0, 0, time.UTC).Sub(time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, time.UTC)).Hours() / 24); {
+	case days == 0:
+		return t.Format("15:04")
+	case t.Hour() == 0 && t.Minute() == 0 && days == 1:
+		return "tomorrow"
+	case t.Hour() == 0 && t.Minute() == 0:
+		return t.Format("Mon 2 Jan")
+	case days == 1:
+		return t.Format("15:04") + " tomorrow"
 	}
-	return t.Format("15:04") + day
+	return t.Format("Mon 2 Jan 15:04")
 }
 
 // menu is rebuilt on every click, so it always reflects the current state. Everything adjustable lives in
@@ -39,7 +47,11 @@ func (a *app) menu() []win.MenuItem {
 
 	now := time.Now()
 	if p := a.eng.PausedUntil(); p != nil {
-		items = append(items, info("Paused until "+clock(*p)), item("Resume", func() { a.eng.Pause(nil) }), sep())
+		text := "Paused until "
+		if a.st.State().OnHoliday(now) != "" {
+			text = "On holiday until "
+		}
+		items = append(items, info(text+clock(*p)), item("Resume", func() { a.eng.Pause(nil) }), sep())
 	} else if c.QuietHours.Contains(now) {
 		items = append(items, info("Quiet hours"), sep())
 	} else if !c.WorkHours.Contains(now) {
@@ -48,8 +60,10 @@ func (a *app) menu() []win.MenuItem {
 			text += ". Back " + t.Format("Mon 15:04")
 		}
 		items = append(items, info(text), sep())
-	} else if a.eng.BlockedReason(now) == "on a call" {
+	} else if r := a.eng.BlockedReason(now); r == engine.OnCall {
 		items = append(items, info("Holding cards: you're on a call"), sep())
+	} else if r == engine.FullScreen {
+		items = append(items, info("Holding cards: something is full screen"), sep())
 	} else if due := a.eng.TimerDue(); !due.IsZero() {
 		if due.Before(now) {
 			due = now
@@ -64,6 +78,7 @@ func (a *app) menu() []win.MenuItem {
 			t := time.Date(n.Year(), n.Month(), n.Day()+1, 0, 0, 0, 0, n.Location())
 			a.eng.Pause(&t)
 		}),
+		item("Going on holiday…", func() { a.openSettings("overview&holiday=1") }),
 		sep(),
 		item("Say hi to "+store.CastFrom(c.Character).Name(), a.eng.ShowWelcome),
 		item("Settings…", func() { a.openSettings("") }),

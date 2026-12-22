@@ -678,3 +678,72 @@ func TestSummaryShowsOnceOnTheLastDay(t *testing.T) {
 		t.Fatal("shown twice in a week")
 	}
 }
+
+func TestNeverShowsItAgain(t *testing.T) {
+	e, fc, st := setup(t, nil)
+	e.HandleEvent("show")
+	first := fc.shows[0]["id"]
+	e.HandleAction("never")
+	if fc.nShows() != 2 || fc.shows[1]["id"] == first {
+		t.Fatalf("not replaced: %d", fc.nShows())
+	}
+	st.ApplyFocus(store.FocusAll) // choosing a focus doesn't bring it back
+	for i := 0; i < 6; i++ {
+		e.HandleAction("swap")
+	}
+	for _, p := range fc.shows[1:] {
+		if p["id"] == first {
+			t.Fatal("shown again")
+		}
+	}
+	e.HandleAction("never")
+	e.HandleAction("never") // the last one can't be hidden
+	if n := len(st.EnabledExercises(st.Config())); n != 1 {
+		t.Fatalf("%d left", n)
+	}
+}
+
+func TestTryItShowsThatOne(t *testing.T) {
+	e, fc, _ := setup(t, func(c *store.Config) { c.EnabledExercises = []string{"a"} })
+	e.HandleEvent("show:c")
+	if fc.nShows() != 1 || fc.shows[0]["id"] != "c" {
+		t.Fatalf("%v", fc.shows)
+	}
+	e.HandleEvent("show:b") // waits its turn
+	e.HandleAction("done")
+	waitFor(t, "the queued one", func() bool { return fc.nShows() == 2 })
+	if fc.shows[1]["id"] != "b" {
+		t.Fatal(fc.shows[1]["id"])
+	}
+	e.HandleEvent("show:nonsense")
+}
+
+func TestFullScreenHolds(t *testing.T) {
+	full := true
+	e, fc, _ := setup(t, func(c *store.Config) { c.Mode = "timer" })
+	e.Env.FullScreen = func() bool { return full }
+	e.timerSince = time.Now().Add(-time.Hour)
+	e.TimerTick()
+	if fc.nShows() != 0 || e.BlockedReason(time.Now()) != FullScreen {
+		t.Fatalf("shows %d, %q", fc.nShows(), e.BlockedReason(time.Now()))
+	}
+	full = false
+	e.TimerTick()
+	if fc.nShows() != 1 {
+		t.Fatal("not shown afterwards")
+	}
+}
+
+func TestHolidayPausesAndResumes(t *testing.T) {
+	e, _, st := setup(t, nil)
+	n := time.Now()
+	back := time.Date(n.Year(), n.Month(), n.Day()+5, 0, 0, 0, 0, n.Location())
+	e.Holiday(back)
+	if e.BlockedReason(n) != "paused" || st.State().OnHoliday(n) != back.Format("2006-01-02") {
+		t.Fatalf("%q %q", e.BlockedReason(n), st.State().OnHoliday(n))
+	}
+	e.Pause(nil)
+	if e.PausedUntil() != nil || st.State().OnHoliday(n) != "" || len(st.State().Holidays) != 0 {
+		t.Fatalf("still away: %+v", st.State().Holidays)
+	}
+}

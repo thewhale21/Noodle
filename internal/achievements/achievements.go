@@ -72,7 +72,7 @@ var Defs = []Def{
 	{"back", "Welcome back", "Stretch again after a week away.", "door", fixed(1), flag(func(s Stats) bool { return s.ComeBack })},
 }
 
-var areaFocuses = []store.Focus{store.FocusNeck, store.FocusShoulders, store.FocusBack, store.FocusWrists, store.FocusEyes, store.FocusHips, store.FocusLegs}
+var areaFocuses = store.Areas
 
 // areaOf says which areas each exercise works.
 var areaOf = func() map[string][]store.Focus {
@@ -91,9 +91,9 @@ func day(t time.Time) time.Time {
 }
 
 // missed reports whether a working day lies between two days (at noon) with nothing done in between.
-func missed(from, to time.Time, workDay func(time.Weekday) bool) bool {
+func missed(from, to time.Time, workDay func(time.Time) bool) bool {
 	for d, i := day(from.AddDate(0, 0, 1)), 0; d.Before(to); d, i = day(d.AddDate(0, 0, 1)), i+1 {
-		if workDay(d.Weekday()) || i > 7 {
+		if workDay(d) || i > 400 {
 			return true
 		}
 	}
@@ -101,8 +101,8 @@ func missed(from, to time.Time, workDay func(time.Weekday) bool) bool {
 }
 
 // Compute works the stats out from finished events (oldest first). totalExercises is how many exercises exist.
-// workDay says which weekdays count: a streak runs on over the others.
-func Compute(ev []store.DoneEvent, now time.Time, totalExercises int, workDay func(time.Weekday) bool) Stats {
+// workDay says which days count: a streak runs on over the others.
+func Compute(ev []store.DoneEvent, now time.Time, totalExercises int, workDay func(time.Time) bool) Stats {
 	st := Stats{TotalExercises: totalExercises}
 	loc := now.Location()
 	distinct, areas := map[string]bool{}, map[store.Focus]bool{}

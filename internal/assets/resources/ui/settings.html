@@ -68,6 +68,17 @@
   .ex input:checked::after { content: ""; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateY(-1px) rotate(-45deg); }
   .ex input:disabled { opacity: .5; }
 
+  .ex .exrow { display: flex; align-items: center; border-top: 1px solid var(--line); }
+  .ex .exrow:nth-child(-n+2) { border-top: 0; }
+  .ex .exrow:nth-child(odd) { border-right: 1px solid var(--line); }
+  .ex .exrow label { flex: 1; min-width: 0; border: 0 !important; }
+  .ex .exrow button { appearance: none; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--accent); padding: 8px 14px; cursor: pointer; }
+  .ex .exrow button:hover { text-decoration: underline; }
+  .exv { display: flex; gap: 18px; align-items: flex-start; }
+  .exv .tile { flex: none; width: 148px; height: 148px; border-radius: 16px; background: var(--tile); display: grid; place-items: center; }
+  .exv ol { margin: 10px 0 0; padding-left: 18px; line-height: 20px; }
+  .exv li { margin-bottom: 4px; }
+
   .corners { position: relative; width: 168px; height: 104px; border-radius: 10px; background: var(--tile); border: 2px solid var(--line-strong); flex: none; }
   .corners button { position: absolute; width: 40px; height: 28px; border-radius: 7px; border: 2px dashed var(--line-strong); background: transparent; cursor: pointer; padding: 0; }
   .corners button:hover { border-color: var(--bar); }
@@ -203,6 +214,14 @@ if (!PANES.some(p => p.id === pane)) pane = "overview";
 
 const minLabel = m => m >= 60 && m % 60 === 0 ? (m / 60) + (m === 60 ? " hour" : " hours") : m + " min";
 const clock = iso => iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+const isoDay = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+// A pause's end: a time today, or the day (midnight means the start of that day).
+const when = iso => {
+  const t = new Date(iso), n = new Date(), days = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+  if (days === 0) return clock(iso);
+  const day = days === 1 ? "tomorrow" : t.toLocaleDateString([], days < 7 ? { weekday: "long" } : { weekday: "long", day: "numeric", month: "long" });
+  return t.getHours() || t.getMinutes() ? day + " at " + clock(iso) : day;
+};
 const castTag = k => { const r = (k.fullName || "").slice((k.name || "").length).trim().replace(/^the\s+/i, ""); return r ? `<div class="d">“${esc(r)}”</div>` : ""; };
 const castName = id => (S.casts.find(c => c.id === id) || {}).name || "Toni";
 
@@ -259,9 +278,11 @@ const VIEWS = {
   overview() {
     const c = S.config, now = Date.now();
     let big, tone = "";
-    if (S.pausedUntil) { big = "Paused until " + clock(S.pausedUntil); tone = "warn"; }
+    if (S.holiday) { big = "On holiday. Back " + when(S.pausedUntil); tone = "warn"; }
+    else if (S.pausedUntil) { big = "Paused until " + when(S.pausedUntil); tone = "warn"; }
     else if (S.blocked === "quiet hours") big = "Quiet hours. Back at " + c.quietHours.end;
     else if (S.blocked === "outside your hours") big = "Off the clock." + (S.backAt ? " Back " + new Date(S.backAt).toLocaleDateString([], { weekday: "long" }) + " at " + c.workHours.start : "");
+    else if (S.blocked === "full screen") big = "Holding cards: something is full screen";
     else if (S.blocked === "on a call") big = "Holding cards: you're on a call";
     else if (S.nextDue) big = "Next stretch around " + clock(S.nextDue);
     else big = c.mode === "claude" ? "Waiting for Claude Code to get busy" : "Ready when you are";
@@ -278,10 +299,10 @@ const VIEWS = {
             ${c.drink.enabled || S.drinksToday ? `<span class="pill ${S.drinksToday ? "ok" : ""}">${S.drinksToday} ${S.drinksToday === 1 ? "drink" : "drinks"} today</span>` : ""}
             ${c.posture.enabled || S.posturesToday ? `<span class="pill ${S.posturesToday ? "ok" : ""}">${S.posturesToday} posture ${S.posturesToday === 1 ? "check" : "checks"} today</span>` : ""}
             ${S.streak >= 2 ? `<span class="pill ok">${S.streak} day streak</span>` : ""}
-            ${S.pausedUntil ? '<span class="pill warn">Paused</span>' : ""}</div>
+            ${S.holiday ? '<span class="pill warn">Holiday</span>' : S.pausedUntil ? '<span class="pill warn">Paused</span>' : ""}</div>
           <div class="actions">
             <button class="btn primary" data-act="show">Show a stretch now</button>
-            ${S.pausedUntil ? '<button class="btn" data-act="resume">Resume</button>' : '<button class="btn" data-act="pause1h">Pause 1 hour</button><button class="btn" data-act="pauseTomorrow">Pause until tomorrow</button>'}
+            ${S.pausedUntil ? '<button class="btn" data-act="resume">Resume</button>' : '<button class="btn" data-act="pause1h">Pause 1 hour</button><button class="btn" data-act="pauseTomorrow">Pause until tomorrow</button><button class="btn" data-holiday="1">Holiday…</button>'}
           </div>
         </div>
       </div>
@@ -315,7 +336,7 @@ const VIEWS = {
       ${got ? `<div class="badges">${A.filter(a => a.unlocked).map(card).join("")}</div>` : '<p class="small muted">Nothing yet. Finish a stretch and your first one is yours.</p>'}
       <div class="sect"><h3>Still to earn</h3></div>
       <div class="badges">${A.filter(a => !a.unlocked).map(card).join("") || '<p class="small muted">You have them all. Well done.</p>'}</div>
-      <p class="small faint" style="margin-top:12px">Streaks count days with at least one finished stretch. ${S.config.workHours.enabled ? "Your days off don't break one." : "Weekends don't break one, and you can set your own days off under Reminders."} Drinks and posture checks count towards their own badges.</p>` };
+      <p class="small faint" style="margin-top:12px">Streaks count days with at least one finished stretch. ${S.config.workHours.enabled ? "Your days off don't break one." : "Weekends don't break one, and you can set your own days off under Reminders."} Holidays don't either. Drinks and posture checks count towards their own badges.</p>` };
   },
 
   reminders() {
@@ -339,6 +360,7 @@ const VIEWS = {
         ${toggle("work", c.workHours.enabled, "Only in my work hours", "No cards on days off or outside these times. Days off never break a streak.")}
         ${c.workHours.enabled ? `<div class="sub">${dayChips(c.workHours.days)}<div class="times" style="margin-top:10px"><input class="input num" type="time" data-k="ws" id="ws" value="${esc(c.workHours.start)}" aria-label="Work starts"><span class="muted">to</span><input class="input num" type="time" data-k="we" id="we" value="${esc(c.workHours.end)}" aria-label="Work ends"></div></div>` : ""}
         ${toggle("holdDuringCalls", c.holdDuringCalls, "Hold during calls", "No cards while your microphone or camera is in use.")}
+        ${toggle("holdFullScreen", c.holdFullScreen, "Hold while something is full screen", "No cards over a presentation, a video or a game.")}
         ${toggle("quiet", c.quietHours.enabled, "Quiet hours", "No cards between these times.", c.quietHours.enabled ? `<div class="times"><input class="input num" type="time" data-k="qs" id="qs" value="${esc(c.quietHours.start)}" aria-label="Quiet from"><span class="muted">to</span><input class="input num" type="time" data-k="qe" id="qe" value="${esc(c.quietHours.end)}" aria-label="Quiet until"></div>` : "")}
       </div>` };
   },
@@ -350,8 +372,8 @@ const VIEWS = {
         ${FOCUS.map(f => `<button class="pick" role="radio" aria-checked="${c.focus === f.id}" data-focus="${f.id}" data-k="focus-${f.id}"><div class="ic">${ICONS[f.icon]}</div><div class="t">${f.title}</div><div class="d">${f.d}</div></button>`).join("")}
       </div>
       <div class="sect" style="display:flex;align-items:baseline;justify-content:space-between"><h3>Exercises</h3><span class="small muted">${on.size} of ${S.exercises.length} on${c.focus === "custom" ? " · your own mix" : ""}</span></div>
-      ${exGroups(S.exercises).map(([name, items]) => `<div class="small muted" style="margin:14px 2px 6px;font-weight:600">${name}</div><div class="group ex">${items.map(e => `<label><input type="checkbox" data-ex="${esc(e.id)}" data-k="ex-${esc(e.id)}" ${on.has(e.id) ? "checked" : ""} ${on.has(e.id) && on.size === 1 ? "disabled" : ""}><span>${esc(e.name)}</span></label>`).join("")}</div>`).join("")}
-      <p class="small faint" style="margin-top:10px">At least one exercise stays on.</p>` };
+      ${exGroups(S.exercises).map(([name, items]) => `<div class="small muted" style="margin:14px 2px 6px;font-weight:600">${name}</div><div class="group ex">${items.map(e => `<div class="exrow"><label><input type="checkbox" data-ex="${esc(e.id)}" data-k="ex-${esc(e.id)}" ${on.has(e.id) ? "checked" : ""} ${on.has(e.id) && on.size === 1 ? "disabled" : ""}><span>${esc(e.name)}${(c.skipExercises || []).includes(e.id) && !on.has(e.id) ? ' <span class="faint small">hidden</span>' : ""}</span></label><button data-view="${esc(e.id)}" data-k="view-${esc(e.id)}" aria-label="See ${esc(e.name)}">See it</button></div>`).join("")}</div>`).join("")}
+      <p class="small faint" style="margin-top:10px">At least one exercise stays on. “Hidden” ones are those you asked not to see again on a card: tick one to bring it back.</p>` };
   },
 
   drink() { return nudgePane("drink"); },
@@ -435,6 +457,34 @@ async function updAction(what) {
   } catch (e) { toast(e.message, true); }
 }
 
+// ---- Pop-up panels ----
+function openModal(html, onGo) {
+  const m = $("#modal"), before = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+  const close = () => { m.innerHTML = ""; m.onclick = m.onkeydown = null; const el = before && $(`[data-k="${before}"]`); if (el) el.focus(); };
+  m.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">${html}</div></div>`;
+  m.onkeydown = e => { if (e.key === "Escape") close(); };
+  m.onclick = e => { if (e.target.classList.contains("scrim") || e.target.closest("[data-close]")) close(); else if (e.target.closest("[data-go-on]")) onGo(close); };
+  const f = $("[autofocus]", m); if (f) f.focus();
+}
+
+function viewExercise(id) {
+  const e = S.exercises.find(x => x.id === id);
+  if (!e) return;
+  openModal(`<div class="mh"><h2 id="mt">${esc(e.name)}</h2><p class="muted" style="margin-top:4px">${esc(e.instruction)} <b>${esc(e.spec)}</b></p></div>
+    <div class="mb"><div class="exv"><div class="tile">${fig(S.config.character, e.id, 128)}</div><div style="min-width:0"><ol style="margin-top:0">${(e.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+      ${e.tip ? `<p class="small muted" style="margin-top:8px"><b>Watch out.</b> ${esc(e.tip)}</p>` : ""}</div></div></div>
+    <div class="mf"><button class="btn" data-close="1">Close</button><button class="btn primary" data-go-on="1" autofocus>Try it now</button></div>`,
+    close => { close(); act("try", { id }); });
+}
+
+function holidayPanel() {
+  const n = new Date(), min = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1), week = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 7), max = new Date(n.getFullYear() + 1, n.getMonth(), n.getDate());
+  openModal(`<div class="mh"><h2 id="mt">Going on holiday?</h2><p class="muted" style="margin-top:4px">I'll stay quiet from now until you're back, and your streak will be waiting for you.</p></div>
+    <div class="mb"><label style="display:flex;align-items:center;gap:12px;padding:8px 0"><span style="font-weight:600">First day back</span><input class="input" type="date" id="hback" min="${isoDay(min)}" max="${isoDay(max)}" value="${isoDay(week)}" autofocus></label></div>
+    <div class="mf"><button class="btn" data-close="1">Cancel</button><button class="btn primary" data-go-on="1">Start holiday</button></div>`,
+    async close => { const back = $("#hback").value; if (await act("holiday", { back }, "Enjoy it. See you " + when(back + "T00:00:00"))) close(); });
+}
+
 // ---- Claude Code link, with the exact change shown first ----
 async function hooksFlow(connect) {
   let plan;
@@ -469,6 +519,8 @@ document.addEventListener("click", e => {
   const d = t.dataset;
   if (d.pane) { pane = d.pane; location.hash = "pane=" + pane; render(); $("#main").scrollTop = 0; }
   else if (d.go) { pane = d.go; location.hash = "pane=" + pane; render(); $("#main").scrollTop = 0; }
+  else if (d.view) viewExercise(d.view);
+  else if (d.holiday) holidayPanel();
   else if (d.act) act(d.act);
   else if (d.upd) updAction(d.upd);
   else if (d.mode) save({ mode: d.mode });
@@ -517,6 +569,7 @@ async function refresh() {
 setInterval(() => { if (!document.hidden && !$("#modal").innerHTML && !(document.activeElement && document.activeElement.tagName === "INPUT")) refresh().catch(() => {}); }, 5000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh().catch(() => {}); });
 load().then(() => {
+  if (/holiday=1/.test(location.hash)) { location.hash = "pane=" + pane; if (!S.pausedUntil) holidayPanel(); }
   if (/updated=1/.test(location.hash)) { location.hash = "pane=" + pane; toast("Updated. You're now on Noodle " + S.version, false, 6000); }
   if (["checking","downloading","installing"].includes(S.update.state)) watchUpdate(); }).catch(e => { document.body.innerHTML = `<p style="padding:30px">${esc(e.message)}</p>`; });
 </script>

@@ -31,6 +31,8 @@ func (f *fake) Pause(t *time.Time)      { f.paused = t }
 func (f *fake) ShowNow()                {}
 func (f *fake) ShowNudge(kind string)   {}
 func (f *fake) ShowSummary()            {}
+func (f *fake) ShowExercise(string)     {}
+func (f *fake) Holiday(time.Time)       {}
 func (f *fake) Intro()                  {}
 func (f *fake) RestartTimer()           {}
 func (f *fake) Login() bool             { return true }
