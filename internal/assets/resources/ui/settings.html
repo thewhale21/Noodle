@@ -375,8 +375,8 @@ const VIEWS = {
       <div class="card" style="padding:10px 12px 4px"><div class="bars">${weeks.map(w => `<button class="col" aria-pressed="${w === W}" data-k="week-${w.back}" data-week="${w.back}" aria-label="Week of ${short(w.from)}: ${of(w.n)}" title="Week of ${short(w.from)}: ${of(w.n)}">${plot(w.n, weekMax, 68, true)}<span class="x ${w.back ? "" : "now"}">${w.back ? short(w.from) : "Now"}</span></button>`).join("")}</div></div>` : ""}
       ${A.length ? `<div class="sect"><h3>What you stretched</h3><p class="small muted">${W.title}, by part of the body.</p></div>
       <div class="card" style="padding:10px 16px">${A.map(([a, n]) => `<div class="hbar"><span>${esc(a)}</span><div><i style="width:${100 * n / A[0][1]}%"></i></div><span>${n}</span></div>`).join("")}</div>` : ""}
-      ${best ? "" : `<p class="muted" style="margin-top:16px">Nothing in the last ${S.weeks} weeks yet. Press Done on a card and your days and weeks will show up here.</p>`}
-      <p class="small faint" style="margin-top:12px">Only what you mark as done counts. Snoozed, skipped and swapped cards don't.</p>` };
+      ${best ? "" : `<p class="muted" style="margin-top:16px">Nothing in the last ${S.weeks} weeks yet. ${K.id === "stretches" ? "Finish a stretch" : "Mark one as done"} and your days and weeks will show up here.</p>`}
+      <p class="small faint" style="margin-top:12px">Only what you finish counts. Snoozed, skipped and swapped cards don't.</p>` };
   },
 
   achievements() {
