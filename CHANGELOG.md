@@ -4,6 +4,7 @@
 
 - New setting: how long cards stay on screen. Choose 30 seconds, 1, 2 or 5 minutes, or until you close them, in Settings > Reminders. It stays at 1 minute unless you change it.
 - If a card has been up for more than 2 minutes, the next stretch is timed from when you close it, so another doesn't appear straight after.
+- Card titles always show in full. The small "5 today" label makes room, and goes if there isn't space for both.
 
 ## 0.11.3
 

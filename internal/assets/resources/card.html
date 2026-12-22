@@ -755,6 +755,32 @@
   // "45 sec" next to Start, unless the spec already says how long.
   const lengthLabel = (s, spec) => /\b(sec|min)\b/.test(spec || "") || !s ? "" : s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} sec`;
 
+  // The title always shows in full. The small label beside it gives way: a shorter one, then none, and only then
+  // does the title get a little smaller.
+  const metaFor = (n) => ex.tag ? [`${ex.tag} · ${n} today`, `${n} today`] : [`${n} today`];
+  function textWidth(el) {   // unsqueezed, and whatever size an animation has the card at
+    el.style.flex = "none";
+    const w = el.offsetWidth + 1;   // it's rounded
+    el.style.flex = "";
+    return w;
+  }
+  function fittingMeta(options) {   // the first one that leaves room for the title, or ""
+    const m = $("metaText"), was = m.textContent, room = $("name").parentElement.clientWidth - textWidth($("name")) - 8;
+    $("meta").style.display = "";   // hidden, it would measure as nothing
+    const fits = options.find((t) => { m.textContent = t; return textWidth(m) <= room; }) || "";
+    m.textContent = was;
+    if (!was) $("meta").style.display = "none";
+    return fits;
+  }
+  function fitTop(options) {
+    const name = $("name"), room = name.parentElement.clientWidth;
+    name.style.fontSize = "";
+    const text = fittingMeta(options);
+    $("metaText").textContent = text;
+    $("meta").style.display = text ? "" : "none";
+    for (let size = 14.5; !text && size >= 12 && textWidth(name) > room; size -= 0.5) name.style.fontSize = size + "px";
+  }
+
   const hideLabel = () => card.classList.contains("notice") ? "Hide" : "Hide steps";
 
   function fillExercise(p) {
@@ -773,7 +799,7 @@
     $("name").textContent = p.name || "";
     $("instruction").textContent = p.instruction || "";
     $("spec").textContent = p.spec || "";
-    $("metaText").textContent = p.tag ? (ex.doneToday ? `${p.tag} · ${ex.doneToday} today` : p.tag) : (ex.doneToday ? `${ex.doneToday} today` : (p.area || ""));
+    fitTop(ex.doneToday ? metaFor(ex.doneToday) : [p.tag || p.area || ""]);
     $("meta").title = p.area || "";
     $("primaryLabel").textContent = p.primaryLabel || "Start";
     $("secondaryLabel").textContent = "Snooze";
@@ -865,9 +891,10 @@
     if (tick) anim(tick, [{ strokeDashoffset: 11 }, { strokeDashoffset: 0 }], { ease: "cubic-bezier(.5, 0, .2, 1)", dur: 0.32 }, { key: "d", delay: 0.2 });
   }
 
-  function rollMeta(text) {
-    const m = $("metaText");
-    if (m.textContent === text) return;
+  function rollMeta(n) {
+    const m = $("metaText"), text = fittingMeta(metaFor(n));
+    if (!text || m.textContent === text) return;
+    $("meta").style.display = "";
     anim(m, [{ transform: "none", opacity: 1 }, { transform: "translateY(-10px)", opacity: 0 }], M.fade, { key: "t", dur: 0.14 }).then(() => {
       m.textContent = text;
       anim(m, [{ transform: "translateY(10px)", opacity: 0 }, { transform: "none", opacity: 1 }], M.pop, { key: "t" });
@@ -883,7 +910,7 @@
     const n = ex.doneToday + 1;
     if (ex.unlock) {
       showNote(TROPHY, "Unlocked: " + ex.unlock);
-      rollMeta(ex.kind ? `${ex.tag} · ${n} today` : `${n} today`);
+      rollMeta(n);
     } else if (ex.doneText) {
       showNote(CHECK, ex.doneText);
     } else if (ex.kind === "update") {
@@ -891,10 +918,10 @@
     } else if (ex.kind) {
       const first = n === 1;
       showNote(CHECK, ex.kind === "drink" ? (first ? "Lovely. First drink today." : `Lovely. That's ${n} today.`) : (first ? "Nice. First check today." : `Nice. That's ${n} today.`));
-      rollMeta(`${ex.tag} · ${n} today`);
+      rollMeta(n);
     } else {
       showNote(CHECK, n === 1 ? "Nice! First one today." : `Nice! That's ${n} today.`);
-      rollMeta(`${n} today`);
+      rollMeta(n);
     }
     hop();
     await wait(ex.unlock ? 2600 : 1250);
