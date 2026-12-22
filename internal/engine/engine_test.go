@@ -147,14 +147,14 @@ func TestStopWhileCardUpChangesSubtitleOnce(t *testing.T) {
 	}
 }
 
-func TestSnoozePushesNextAllowed(t *testing.T) {
-	e, fc, st := setup(t, func(c *store.Config) { c.SnoozeMinutes = 10 })
+func TestSnoozeComesBackAfterTheSnoozeTime(t *testing.T) {
+	e, fc, st := setup(t, func(c *store.Config) { c.Mode, c.SnoozeMinutes, c.CooldownMinutes = "timer", 10, 25 })
 	e.HandleEvent("show")
-	before := *st.State().NextAllowed
 	e.HandleAction("snooze")
-	after := *st.State().NextAllowed
-	if d := after.Sub(before); d < 9*time.Minute+59*time.Second || d > 10*time.Minute+2*time.Second {
-		t.Fatalf("snooze moved cooldown by %v", d)
+	for what, at := range map[string]time.Time{"next allowed": *st.State().NextAllowed, "timer": e.TimerDue()} {
+		if d := time.Until(at); d < 9*time.Minute+50*time.Second || d > 10*time.Minute+time.Second {
+			t.Errorf("%s in %v, want 10 min", what, d)
+		}
 	}
 	if fc.lastHide() != "snoozed" {
 		t.Fatal(fc.lastHide())

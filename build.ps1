@@ -19,7 +19,7 @@ New-Item -ItemType Directory -Force dist, cmd\noodle-setup\payload | Out-Null
 
 # Run the portable tests with the host settings, not the cross-compile ones
 $env:GOOS = $null; $env:GOARCH = $null
-go test -count=1 ./internal/hooks ./internal/engine ./internal/store ./internal/webui ./internal/update ./internal/settingsapi
+go test -count=1 ./internal/hooks ./internal/engine ./internal/store ./internal/webui ./internal/update ./internal/settingsapi ./internal/achievements
 if ($LASTEXITCODE) { throw "tests failed" }
 $env:GOOS = "windows"; $env:GOARCH = $arch
 

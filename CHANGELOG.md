@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1
+
+- Settings opens by itself after an update, so you can see the new version is running.
+- Snooze brings the next stretch back after the time on the card. It used to add the usual gap on top.
+- Updates install into the folder Noodle is already in, even if you picked your own, and slow downloads no longer time out after 30 seconds.
+- Setup: a folder you type is always used, the first click after typing a number counts, and the stretch buddies are in view.
+- Countdowns match the time shown on the card.
+- Night owl covers the small hours (1am used to count as Early bird), and badges on an open Settings window update within seconds.
+- Faster cards once you have a long stretch history, and badges are safe if a file can't be read for a moment.
+- Uninstalling clears Noodle's browser cache. Your settings, badges and stretch log are kept.
+
 ## 0.6.0
 
 - Achievements: 25 badges for stretches, streaks, variety, drinks, posture checks and the time of day. A card tells you when finishing it unlocks one, and the new Achievements page in Settings shows what you have and how far off the rest are. Your existing history is credited quietly the first time.

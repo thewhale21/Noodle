@@ -68,11 +68,14 @@ func main() {
 	if silent {
 		// Silent installs ask nothing. A fresh one uses the defaults; an update (/KEEP) changes nothing but the program.
 		a := answers{
-			InstallDir: dir, Keep: keep, WriteConf: false, AtLogin: !noStartup, StartMenu: true, Connect: withHooks,
+			InstallDir: dir, Keep: keep, WriteConf: false, AtLogin: !noStartup, StartMenu: true, Connect: withHooks, Updated: keep,
 		}
 		j := &job{}
 		j.run(a)
 		if snap := j.snapshot(); snap["error"] != "" {
+			if keep { // the old version was closed for this: put it back rather than leave nothing running
+				win.StartDetached(filepath.Join(dir, "noodle.exe"), "settings")
+			}
 			os.Exit(1)
 		}
 		return

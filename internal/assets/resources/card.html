@@ -859,7 +859,7 @@
     anim(progress, [{ opacity: now(progress, "opacity") }, { opacity: 1 }], M.fade, { key: "o" });
     const n = ex.doneToday + 1;
     if (ex.unlock) {
-      showNote(TROPHY, "Achievement unlocked: " + ex.unlock);
+      showNote(TROPHY, "Unlocked: " + ex.unlock);
       rollMeta(ex.kind ? `${ex.tag} · ${n} today` : `${n} today`);
     } else if (ex.kind === "update") {
       showNote(CHECK, "Updating. Back in a few seconds.");
@@ -951,7 +951,7 @@
   const WELCOME = [
     { title: "Hey, I'm {name}", text: "{fullName}. I'll pop up every so often to get you up and stretching." },
     { title: "Every so often", text: "I'll show up on the schedule you picked. To change it, click the noodle icon by the clock and choose Settings." },
-    { title: "You're the boss", text: "Press Start and I'll time the stretch, or Snooze if now is a bad moment. How to shows the steps. You can pause me from the tray icon any time." },
+    { title: "You're the boss", text: "Press Start and I'll time you, or Snooze for later. How to has the steps. Pause me any time from the tray icon." },
     { title: "What bugs you?", text: "Pick one and I'll lean on the right moves. Change it anytime in Settings.", pick: true },
     { title: "Quick desk check", text: "Stretching helps, a good setup helps more. Here's the short version.", setup: true },
   ];

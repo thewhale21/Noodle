@@ -169,9 +169,12 @@ func Download(ctx context.Context, c *http.Client, r Release, dest string, allow
 	if err != nil {
 		return err
 	}
+	// The client's time limit covers the whole download, and 30 seconds isn't enough on a slow connection.
+	dl := *c
+	dl.Timeout = 15 * time.Minute
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, r.Asset, nil)
 	req.Header.Set("User-Agent", "Noodle-for-Windows")
-	resp, err := c.Do(req)
+	resp, err := dl.Do(req)
 	if err != nil {
 		return fmt.Errorf("download failed: %w", errors.Unwrap(err))
 	}
@@ -194,7 +197,11 @@ func Download(ctx context.Context, c *http.Client, r Release, dest string, allow
 	for {
 		n, rerr := resp.Body.Read(buf)
 		if n > 0 {
-			f.Write(buf[:n])
+			if _, werr := f.Write(buf[:n]); werr != nil {
+				f.Close()
+				os.Remove(tmp)
+				return fmt.Errorf("couldn't save the download: %w", werr)
+			}
 			h.Write(buf[:n])
 			done += int64(n)
 			if progress != nil {

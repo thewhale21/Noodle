@@ -40,6 +40,7 @@
   .field { display: flex; gap: 8px; margin-top: 8px; }
   .field .input { flex: 1; user-select: text; }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .pick { appearance: none; border: 2px solid transparent; background: var(--bg); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 10px; text-align: center; cursor: pointer; transition: border-color .12s; }
   .pick:hover { border-color: var(--line-strong); }
@@ -49,9 +50,9 @@
   .pick .ic { width: 40px; height: 40px; margin: 0 auto; border-radius: 12px; background: var(--tile); display: grid; place-items: center; }
   .pick .ic svg { width: 22px; height: 22px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .pick .tile { width: 58px; height: 58px; margin: 0 auto; }
-  .pick.sm { padding: 10px 6px; } .pick.sm .t { font-size: 13px; margin-top: 6px; }
+  .pick.sm { padding: 10px 6px; } .pick.sm .t { font-size: 13px; margin-top: 6px; } .grid4 .pick .t { font-size: 12px; white-space: nowrap; } .grid4 .pick { padding: 10px 2px 8px; }
   .times { display: flex; align-items: center; gap: 8px; }
-  .times input[type=time] { width: 108px; }
+  .times input[type=time] { width: 132px; }
   .sum { display: grid; grid-template-columns: 112px 1fr; gap: 6px 12px; font-size: 13px; }
   .sum dt { color: var(--muted); } .sum dd { margin: 0; font-weight: 600; }
   .tip { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-size: 13px; line-height: 18px; margin-top: 10px; }
@@ -265,7 +266,8 @@ const VIEWS = {
       <p class="lead">So a stretch never lands at a bad moment.</p>
       <div class="group">
         ${sw("hold", A.hold, "Hold during calls", "No cards while your microphone or camera is in use.")}
-        ${sw("quiet", A.quietEnabled, "Quiet hours", "No cards between these times.", A.quietEnabled ? `<div class="times"><input class="input num" type="time" id="qs" value="${esc(A.quietStart)}" aria-label="Quiet from" data-k="qs"><span class="muted">to</span><input class="input num" type="time" id="qe" value="${esc(A.quietEnd)}" aria-label="Quiet until" data-k="qe"></div>` : "")}
+        ${sw("quiet", A.quietEnabled, "Quiet hours", "No cards between these times.")}
+        ${A.quietEnabled ? `<div class="sub" style="padding:0 16px 14px"><div class="times"><input class="input num" type="time" id="qs" value="${esc(A.quietStart)}" aria-label="Quiet from" data-k="qs"><span class="muted">to</span><input class="input num" type="time" id="qe" value="${esc(A.quietEnd)}" aria-label="Quiet until" data-k="qe"></div></div>` : ""}
         ${sw("announce", A.announce, "Say “It's time to stretch!” first", "A quick wave from " + esc(castName(A.character)) + " before each exercise.")}
       </div>
       <p class="small faint" style="margin-top:12px">You can snooze or pause any card, and change all of this later from Settings.</p>`,
@@ -276,8 +278,8 @@ const VIEWS = {
     return { html: `
       <h1>What would you like to loosen up?</h1>
       <p class="lead">I'll pick stretches to match.</p>
-      <div class="grid3" role="radiogroup" aria-label="Focus">${FOCUS.map(f => `<button class="pick" role="radio" aria-checked="${A.focus === f.id}" data-focus="${f.id}" data-k="f-${f.id}"><div class="ic">${ICONS[f.icon]}</div><div class="t">${f.title}</div><div class="d">${f.d}</div></button>`).join("")}</div>
-      <div class="sect"><h2>Choose your stretch buddy</h2></div>
+      <div class="grid4" role="radiogroup" aria-label="Focus">${FOCUS.map(f => `<button class="pick sm" role="radio" aria-checked="${A.focus === f.id}" data-focus="${f.id}" data-k="f-${f.id}" title="${f.d}"><div class="ic">${ICONS[f.icon]}</div><div class="t">${f.title}</div></button>`).join("")}</div>
+      <div class="sect" style="margin-top:14px"><h2>Choose your stretch buddy</h2></div>
       <div class="grid5" role="radiogroup" aria-label="Stretch buddy">${I.casts.map(k => `<button class="pick sm" role="radio" aria-checked="${A.character === k.id}" data-char="${k.id}" data-k="c-${k.id}"><div class="tile">${fig(k.id, "idle", 46)}</div><div class="t">${esc(k.name)}</div>${castTag(k)}</button>`).join("")}</div>`,
       bar: nav() };
   },
@@ -352,6 +354,15 @@ async function loadPlan() {
   if (view === "step" && STEPS[step].id === "finish") { const p = $("#plan"); if (p) rerender(); }
 }
 
+// takeDir keeps what was typed in the folder box, OK pressed or not. Noodle always gets a folder of its own.
+function takeDir() {
+  const el = $("#dir");
+  if (!el || $("#dirField").hidden) return;
+  let d = el.value.trim().replace(/^"|"$/g, "").replace(/[\\/]+$/, "") || I.installDir;
+  if (!/[\\/]noodle$/i.test(d)) d += "\\Noodle";
+  A.installDir = el.value = d; plan = null;
+}
+
 async function startInstall() {
   view = "installing"; back = false;
   progress = { steps: [] };
@@ -372,12 +383,12 @@ document.addEventListener("click", async e => {
   const t = e.target.closest("button, a[data-nav]");
   if (!t) return;
   const d = t.dataset;
-  if (d.nav === "next") { if (view === "step" && STEPS[step].id === "finish") return startInstall(); back = false; step = Math.min(step + 1, STEPS.length - 1); render(); }
+  if (d.nav === "next") { takeDir(); if (view === "step" && STEPS[step].id === "finish") return startInstall(); back = false; step = Math.min(step + 1, STEPS.length - 1); render(); }
   else if (d.nav === "change") { quick = false; step = 1; back = false; render(); }
   else if (d.nav === "quick") { A.keep = true; return startInstall(); }
   else if (d.nav === "back") { back = true; step = Math.max(0, step - 1); render(); }
   else if (d.nav === "dir") { $("#dirField").hidden = false; $("#dir").focus(); }
-  else if (d.nav === "dirok") { A.installDir = $("#dir").value.trim() || I.installDir; $("#dirShown").textContent = A.installDir; $("#dirField").hidden = true; plan = null; }
+  else if (d.nav === "dirok") { takeDir(); $("#dirShown").textContent = A.installDir; $("#dirField").hidden = true; }
   else if (d.nav === "retry") { view = "step"; step = STEPS.length - 1; back = true; render(); }
   else if (d.nav === "tryit") { api("launch", { what: "show" }).catch(x => toast(x.message, true)); }
   else if (d.nav === "settings") { api("launch", { what: "settings" }).catch(x => toast(x.message, true)); }
@@ -396,7 +407,7 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("change", e => {
   const t = e.target;
-  if (t.id === "iv") { const v = Math.max(1, Math.min(1440, Math.round(Number(t.value) || 20))); A.cooldownMinutes = v; rerender(); }
+  if (t.id === "iv") { const v = Math.max(1, Math.min(1440, Math.round(Number(t.value) || 20))); A.cooldownMinutes = v; const at = step; settled(() => { if (view === "step" && step === at) rerender(); }); }
   else if (t.id === "qs") A.quietStart = t.value || A.quietStart;
   else if (t.id === "qe") A.quietEnd = t.value || A.quietEnd;
 });

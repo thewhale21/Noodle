@@ -384,17 +384,30 @@ func (e *Engine) BlockedReason(now time.Time) string {
 
 func (e *Engine) blockedReason(now time.Time) string {
 	c, s := e.Store.Config(), e.Store.State()
+	r := e.holding(now)
+	switch {
+	case r != "" && r != "on a call":
+		return r
+	case s.NextAllowed != nil && s.NextAllowed.After(now):
+		return "cooldown"
+	case r != "":
+		return r
+	case len(e.Store.EnabledExercises(c)) == 0:
+		return "no exercises enabled"
+	}
+	return ""
+}
+
+// holding is why no card of any kind should pop up by itself right now (paused, quiet hours, on a call), or "".
+func (e *Engine) holding(now time.Time) string {
+	c, s := e.Store.Config(), e.Store.State()
 	switch {
 	case s.PausedUntil != nil && s.PausedUntil.After(now):
 		return "paused"
 	case c.QuietHours.Contains(now):
 		return "quiet hours"
-	case s.NextAllowed != nil && s.NextAllowed.After(now):
-		return "cooldown"
 	case c.HoldDuringCalls && e.Env.OnCall != nil && e.Env.OnCall():
 		return "on a call"
-	case len(e.Store.EnabledExercises(c)) == 0:
-		return "no exercises enabled"
 	}
 	return ""
 }
@@ -614,15 +627,12 @@ func (e *Engine) finish(outcome string) {
 	} else if store.IsNudge(ex.ID) {
 		e.nudgeFinished(ex.ID, outcome)
 	} else if outcome == "snoozed" {
-		snooze := secs(e.Store.Config().SnoozeMinutes * 60)
-		e.Store.UpdateState(func(s *store.State) {
-			base := time.Now()
-			if s.NextAllowed != nil && s.NextAllowed.After(base) {
-				base = *s.NextAllowed
-			}
-			n := base.Add(snooze).Truncate(time.Second)
-			s.NextAllowed = &n
-		})
+		// The card says "See you in 10 min", so that's when the next one is due, not ten minutes on top of the
+		// usual gap.
+		c := e.Store.Config()
+		back := time.Now().Add(secs(c.SnoozeMinutes * 60)).Truncate(time.Second)
+		e.timerSince = back.Add(-secs(c.CooldownMinutes * 60))
+		e.Store.UpdateState(func(s *store.State) { s.NextAllowed = &back })
 	}
 	e.Card.Hide(outcome)
 	e.changed()

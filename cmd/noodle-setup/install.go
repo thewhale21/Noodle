@@ -42,6 +42,7 @@ type answers struct {
 	Keep      bool `json:"keep"` // update in place: leave settings, start-up choice and hooks exactly as they are
 	WriteConf bool `json:"-"`    // write the choices above to config.json
 	Onboarded bool `json:"-"`    // the wizard already said hello, so skip the first-launch card
+	Updated   bool `json:"-"`    // an update from inside the app: open Settings afterwards, to show it's back
 }
 
 // nudgeAnswer is the wizard's choice for a drink or posture reminder.
@@ -58,7 +59,14 @@ func (n nudgeAnswer) patch() map[string]any {
 	return p
 }
 
+// defaultInstallDir is where Noodle already is, or else the usual place. An update has to land where the
+// old version is: the Start menu, sign-in entry and Claude Code hooks all point there.
 func defaultInstallDir() string {
+	if d := win.InstalledDir(); d != "" {
+		if _, err := os.Stat(filepath.Join(d, "noodle.exe")); err == nil && strings.EqualFold(filepath.Base(d), "Noodle") {
+			return d
+		}
+	}
 	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Noodle")
 }
 
@@ -224,7 +232,12 @@ func (j *job) install(a answers) error {
 			InstallDir: dir, Exe: exe, UninstallCmd: `"` + exe + `" uninstall`, SizeKB: uint32(len(payload) / 1024),
 		})
 	}
-	return step("start", func() error { return win.StartDetached(exe) })
+	return step("start", func() error {
+		if a.Updated {
+			return win.StartDetached(exe, "updated")
+		}
+		return win.StartDetached(exe)
+	})
 }
 
 func startMenuLink() string {
@@ -246,12 +259,19 @@ func installFiles(dir, exe string) error {
 		return err
 	}
 	var err error
+	// Write it beside the old one and swap it in, so a failure never leaves half a program behind.
+	tmp := exe + ".new"
+	if err = os.WriteFile(tmp, payload, 0o755); err != nil {
+		os.Remove(tmp)
+		return err
+	}
 	for i := 0; i < 25; i++ { // the old exe can take a moment to let go after it quits
-		if err = os.WriteFile(exe, payload, 0o755); err == nil {
+		if err = os.Rename(tmp, exe); err == nil {
 			return nil
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
+	os.Remove(tmp)
 	return fmt.Errorf("%w (is Noodle still running?)", err)
 }
 

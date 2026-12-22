@@ -3,10 +3,13 @@
 package store
 
 import (
-	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -240,6 +243,9 @@ type Store struct {
 
 	mu         sync.Mutex
 	lastGood   Config
+	lastState  State       // what state.json last held, in case a read fails
+	events     []DoneEvent // finished items from the log, read once and then only added to
+	logRead    int64       // how far into the log events goes
 	Debug      func(string)
 	configPath string
 }
@@ -353,14 +359,28 @@ func (s *Store) State() State {
 }
 
 func (s *Store) stateLocked() State {
-	var st State
-	if data, err := os.ReadFile(s.statePath()); err == nil {
-		_ = json.Unmarshal(data, &st)
+	data, err := os.ReadFile(s.statePath())
+	if errors.Is(err, fs.ErrNotExist) {
+		s.lastState = State{}
+		return State{}
 	}
+	var st State
+	if err == nil {
+		err = json.Unmarshal(data, &st)
+	}
+	if err != nil {
+		// A file that can't be read for a moment (an antivirus scan, say) must not look like an empty one:
+		// the next save would wipe the badges and the pause.
+		s.Debug("state.json unreadable, using the last good one: " + err.Error())
+		st = s.lastState
+	} else {
+		s.lastState = st
+	}
+	st.Achievements = maps.Clone(st.Achievements) // callers may change theirs
 	return st
 }
 
-func (s *Store) SaveState(st State) { s.mu.Lock(); defer s.mu.Unlock(); s.writeJSON(s.statePath(), st) }
+func (s *Store) SaveState(st State) { s.UpdateState(func(cur *State) { *cur = st }) }
 
 // UpdateState reads, changes and saves the state in one step.
 func (s *Store) UpdateState(change func(*State)) State {
@@ -369,6 +389,8 @@ func (s *Store) UpdateState(change func(*State)) State {
 	st := s.stateLocked()
 	change(&st)
 	s.writeJSON(s.statePath(), st)
+	s.lastState = st
+	s.lastState.Achievements = maps.Clone(st.Achievements)
 	return st
 }
 
@@ -395,31 +417,56 @@ type DoneEvent struct {
 	Exercise string
 }
 
-// DoneEvents lists everything marked done, oldest first.
+// DoneEvents lists everything marked done, oldest first. The caller must not change the slice's elements.
 func (s *Store) DoneEvents() []DoneEvent {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	ev := s.eventsLocked()
+	return ev[:len(ev):len(ev)] // full: an append by the caller copies instead of writing into the cache
+}
+
+// eventsLocked brings the cached events up to date by reading only what was added to the log since last
+// time. The log grows for years, and this is asked for on every card and every minute for the tooltip.
+func (s *Store) eventsLocked() []DoneEvent {
 	f, err := os.Open(s.logPath())
 	if err != nil {
-		return nil
+		if errors.Is(err, fs.ErrNotExist) {
+			s.events, s.logRead = nil, 0
+		}
+		return s.events
 	}
 	defer f.Close()
-	var out []DoneEvent
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
+	fi, err := f.Stat()
+	if err != nil || fi.Size() == s.logRead {
+		return s.events
+	}
+	if fi.Size() < s.logRead { // cleared or edited by hand: start over
+		s.events, s.logRead = nil, 0
+	}
+	data, err := io.ReadAll(io.NewSectionReader(f, s.logRead, fi.Size()-s.logRead))
+	if err != nil {
+		return s.events
+	}
+	for {
+		i := bytes.IndexByte(data, '\n')
+		if i < 0 {
+			return s.events // a half-written last line is left for next time
+		}
+		line := data[:i]
+		data = data[i+1:]
+		s.logRead += int64(i + 1)
 		var l struct {
 			TS       string `json:"ts"`
 			Exercise string `json:"exercise"`
 			Outcome  string `json:"outcome"`
 		}
-		if json.Unmarshal(sc.Bytes(), &l) != nil || l.Outcome != "done" {
+		if json.Unmarshal(line, &l) != nil || l.Outcome != "done" {
 			continue
 		}
 		if t, err := time.Parse(time.RFC3339, l.TS); err == nil {
-			out = append(out, DoneEvent{t, l.Exercise})
+			s.events = append(s.events, DoneEvent{t, l.Exercise})
 		}
 	}
-	return out
 }
 
 // DoneToday is how many stretches were finished today. Drinks and posture checks have their own counts.
@@ -433,29 +480,11 @@ func (s *Store) CountToday(kind string) int {
 func (s *Store) countToday(match func(id string) bool) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	f, err := os.Open(s.logPath())
-	if err != nil {
-		return 0
-	}
-	defer f.Close()
-	n := 0
 	now := time.Now()
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		var l struct {
-			TS       string `json:"ts"`
-			Exercise string `json:"exercise"`
-			Outcome  string `json:"outcome"`
-		}
-		if json.Unmarshal(sc.Bytes(), &l) != nil || l.Outcome != "done" || !match(l.Exercise) {
-			continue
-		}
-		t, err := time.Parse(time.RFC3339, l.TS)
-		if err != nil {
-			continue
-		}
-		t = t.In(now.Location())
-		if t.Year() == now.Year() && t.YearDay() == now.YearDay() {
+	y, m, d := now.Date()
+	n := 0
+	for _, e := range s.eventsLocked() {
+		if ey, em, ed := e.T.In(now.Location()).Date(); ey == y && em == m && ed == d && match(e.Exercise) {
 			n++
 		}
 	}

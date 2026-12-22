@@ -171,6 +171,9 @@ func (a *app) offerUpdate(r *update.Release) {
 		Install: func() {
 			if err := a.upd.InstallLatest(context.Background()); err != nil {
 				a.log.Log("update failed: " + err.Error())
+				offerMu.Lock()
+				a.offered = "" // the next daily check asks again
+				offerMu.Unlock()
 				win.Error("Noodle", "Couldn't update:\n\n"+err.Error())
 			}
 		},

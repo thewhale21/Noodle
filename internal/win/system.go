@@ -175,6 +175,22 @@ func RegisterUninstall(i UninstallInfo) error {
 	return nil
 }
 
+// InstalledDir is the folder Noodle was installed into, or "" if it isn't installed.
+func InstalledDir() string {
+	h, ok := openKey(uninstallKey, syscall.KEY_READ)
+	if !ok {
+		return ""
+	}
+	defer syscall.RegCloseKey(h)
+	var typ uint32
+	buf := make([]uint16, 1024)
+	n := uint32(len(buf) * 2)
+	if syscall.RegQueryValueEx(h, u16("InstallLocation"), nil, &typ, (*byte)(unsafe.Pointer(&buf[0])), &n) != nil || typ != regSZ {
+		return ""
+	}
+	return syscall.UTF16ToString(buf)
+}
+
 func UnregisterUninstall() {
 	pRegDeleteTreeW.Call(uintptr(syscall.HKEY_CURRENT_USER), uintptr(unsafe.Pointer(u16(uninstallKey))))
 }

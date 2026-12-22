@@ -7,7 +7,7 @@ VERSION="${VERSION:-0.6.0}"
 REPO="${REPO:-$(git remote get-url origin 2>/dev/null | sed -E 's#.*github\.com[:/]+([^/]+/[^/.]+)(\.git)?$#\1#' || true)}"
 
 echo "== tests (portable parts)"
-go test -count=1 ./internal/hooks ./internal/engine ./internal/store ./internal/webui ./internal/update ./internal/settingsapi
+go test -count=1 ./internal/hooks ./internal/engine ./internal/store ./internal/webui ./internal/update ./internal/settingsapi ./internal/achievements
 
 mkdir -p dist cmd/noodle-setup/payload
 LD="-s -w -H windowsgui -X main.version=$VERSION -X noodle/internal/update.Repo=$REPO"

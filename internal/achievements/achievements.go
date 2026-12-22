@@ -74,6 +74,17 @@ var Defs = []Def{
 
 var areaFocuses = []store.Focus{store.FocusNeck, store.FocusShoulders, store.FocusBack, store.FocusWrists, store.FocusEyes, store.FocusHips, store.FocusLegs}
 
+// areaOf says which areas each exercise works.
+var areaOf = func() map[string][]store.Focus {
+	m := map[string][]store.Focus{}
+	for _, f := range areaFocuses {
+		for id := range f.IDs() {
+			m[id] = append(m[id], f)
+		}
+	}
+	return m
+}()
+
 func day(t time.Time) time.Time {
 	y, m, d := t.Date()
 	return time.Date(y, m, d, 12, 0, 0, 0, t.Location())
@@ -83,12 +94,6 @@ func day(t time.Time) time.Time {
 func Compute(ev []store.DoneEvent, now time.Time, totalExercises int) Stats {
 	st := Stats{TotalExercises: totalExercises}
 	loc := now.Location()
-	areaOf := map[string][]store.Focus{}
-	for _, f := range areaFocuses {
-		for id := range f.IDs() {
-			areaOf[id] = append(areaOf[id], f)
-		}
-	}
 	distinct, areas := map[string]bool{}, map[store.Focus]bool{}
 	perDay := map[time.Time]int{}
 	var last time.Time
@@ -108,12 +113,13 @@ func Compute(ev []store.DoneEvent, now time.Time, totalExercises int) Stats {
 			areas[f] = true
 		}
 		perDay[day(t)]++
-		if h := t.Hour(); h < 8 {
-			st.EarlyBird = true
-		} else if h >= 12 && h < 14 {
-			st.Lunch = true
-		} else if h >= 21 {
+		switch h := t.Hour(); {
+		case h >= 21 || h < 4: // one in the morning is a late night, not an early start
 			st.NightOwl = true
+		case h < 8:
+			st.EarlyBird = true
+		case h >= 12 && h < 14:
+			st.Lunch = true
 		}
 		if !last.IsZero() && t.Sub(last) >= 7*24*time.Hour {
 			st.ComeBack = true
@@ -135,11 +141,9 @@ func Compute(ev []store.DoneEvent, now time.Time, totalExercises int) Stats {
 			run = 1
 		}
 		st.BestStreak = max(st.BestStreak, run)
-		if i == len(days)-1 {
-			if day(now).Sub(d) < 36*time.Hour { // alive when the last day was today or yesterday
-				st.Streak = run
-			}
-		}
+	}
+	if n := len(days); n > 0 && day(now).Sub(days[n-1]) < 36*time.Hour { // alive when the last day was today or yesterday
+		st.Streak = run
 	}
 	return st
 }

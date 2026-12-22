@@ -33,7 +33,7 @@ func goarch() string { return runtime.GOARCH }
 
 func main() {
 	win.InitDPI()
-	openSettings := false
+	openSettings, justUpdated := false, false
 	if len(os.Args) > 1 {
 		switch strings.ToLower(os.Args[1]) {
 		case "settings", "/settings", "--settings":
@@ -41,6 +41,8 @@ func main() {
 				return // already running: it opens the window
 			}
 			openSettings = true
+		case "updated": // the installer starts us this way after an update
+			openSettings, justUpdated = true, true
 		case "hook":
 			runHook(os.Args[2:])
 			return
@@ -55,7 +57,7 @@ func main() {
 			return
 		}
 	}
-	runApp(openSettings)
+	runApp(openSettings, justUpdated)
 }
 
 func dataDir() string { return store.DefaultDir() }
@@ -103,7 +105,7 @@ type app struct {
 	offered    string // the update version already asked about this run
 }
 
-func runApp(openSettings bool) {
+func runApp(openSettings, justUpdated bool) {
 	runtime.LockOSThread() // the tray's message loop must stay on this thread
 	if !win.SingleInstance(`Local\NoodleStretchApp`) {
 		cardsrv.SendEvent(cardsrv.DefaultAddr, "settings", time.Second) // opening it again opens its settings
@@ -170,8 +172,15 @@ func runApp(openSettings bool) {
 		time.AfterFunc(1500*time.Millisecond, eng.ShowWelcome)
 	}
 	if openSettings {
-		time.AfterFunc(300*time.Millisecond, func() { a.openSettings("") })
+		wait, pane := 300*time.Millisecond, ""
+		if justUpdated {
+			// The old settings window's browser may still be closing. It shares a profile with the new one,
+			// and starting while it shuts down can lose the window.
+			wait, pane = 2*time.Second, "overview&updated=1"
+		}
+		time.AfterFunc(wait, func() { a.openSettings(pane) })
 	}
+	os.RemoveAll(filepath.Join(dir, "updates")) // installers from updates that are done
 	go a.updateLoop()
 	// Keeps the done count honest across midnight and the tooltip in sync when a pause expires.
 	go func() {
@@ -254,7 +263,7 @@ func runUninstall(args []string) {
 	exe, _ := os.Executable()
 	dir := filepath.Dir(exe)
 	if !silent && !win.Confirm("Uninstall Noodle",
-		"Remove Noodle, and take its two hooks out of your Claude Code settings?\n\nYour settings and stretch log in "+
+		"Remove Noodle, and take its hooks out of your Claude Code settings if you linked it?\n\nYour settings, achievements and stretch log in "+
 			hooks.Tilde(dataDir())+" are kept.") {
 		return
 	}
@@ -273,6 +282,11 @@ func runUninstall(args []string) {
 		if _, err := s.Apply(plan); err != nil {
 			problems = append(problems, "Couldn't update "+hooks.Tilde(s.Path)+": "+err.Error())
 		}
+	}
+	// The browser profiles and downloads are only caches, and can be hundreds of MB. The settings, badges and
+	// stretch log stay, so installing again picks up where this left off.
+	for _, d := range []string{"edge-profile", "ui-profile", "updates"} {
+		os.RemoveAll(filepath.Join(dataDir(), d))
 	}
 	win.SetRunAtLogin(false, "")
 	win.UnregisterUninstall()

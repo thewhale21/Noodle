@@ -77,7 +77,7 @@
 
   .stat { display: flex; align-items: baseline; gap: 6px; }
   .times { display: flex; align-items: center; gap: 8px; }
-  .times input[type=time] { width: 112px; }
+  .times input[type=time] { width: 132px; }
   .sub { padding: 0 16px 14px; }
   .kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; }
   .kv dt { color: var(--muted); } .kv dd { margin: 0; user-select: text; word-break: break-all; }
@@ -206,9 +206,9 @@ const clock = iso => iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit
 const castTag = k => { const r = (k.fullName || "").slice((k.name || "").length).trim().replace(/^the\s+/i, ""); return r ? `<div class="d">“${esc(r)}”</div>` : ""; };
 const castName = id => (S.casts.find(c => c.id === id) || {}).name || "Toni";
 
-async function load() { S = await api("state"); render(); }
+async function load() { S = await api("state"); settled(render); }
 async function save(patch) {
-  try { S = await api("patch", patch); render(); toast("Saved"); }
+  try { S = await api("patch", patch); settled(render); toast("Saved"); }
   catch (e) { toast(e.message, true); load(); }
 }
 async function act(name, body, msg) {
@@ -416,7 +416,7 @@ function watchUpdate() {
       if (!["checking", "downloading", "installing"].includes(u.state)) { clearInterval(updTimer); if (was === "checking" && u.state === "available") toast("Noodle " + u.latest.version + " is available"); }
       if (u.state === "installing") { document.title = "Noodle Settings"; }
     } catch (e) { /* the app has gone: it is restarting into the new version */
-      if (S.update.state === "installing") { clearInterval(updTimer); document.body.innerHTML = '<p style="padding:40px;font:16px system-ui">Noodle has updated and restarted. You can close this window and open Settings again from the tray icon.</p>'; try { window.close(); } catch (_) {} }
+      if (S.update.state === "installing") { clearInterval(updTimer); document.body.innerHTML = '<p style="padding:40px;font:16px system-ui">Noodle has updated and is restarting. Settings will open again by itself in a moment, and you can close this window.</p>'; try { window.close(); } catch (_) {} }
     }
   }, 500);
 }
@@ -496,10 +496,17 @@ document.addEventListener("change", e => {
   else if (t.id === "qs") save({ quietHours: { start: t.value } });
   else if (t.id === "qe") save({ quietHours: { end: t.value } });
 });
-// The window stays open for a while: keep the "next stretch" and counts fresh.
-setInterval(() => { if (!document.hidden && !$("#modal").innerHTML && !(document.activeElement && document.activeElement.tagName === "INPUT")) load().catch(() => {}); }, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) load().catch(() => {}); });
-load().then(() => { if (["checking","downloading","installing"].includes(S.update.state)) watchUpdate(); }).catch(e => { document.body.innerHTML = `<p style="padding:30px">${esc(e.message)}</p>`; });
+// The window stays open for a while: keep the "next stretch", counts and badges fresh. It only redraws when
+// something is different.
+async function refresh() {
+  const n = await api("state");
+  if (JSON.stringify(n) !== JSON.stringify(S)) { S = n; settled(render); }
+}
+setInterval(() => { if (!document.hidden && !$("#modal").innerHTML && !(document.activeElement && document.activeElement.tagName === "INPUT")) refresh().catch(() => {}); }, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh().catch(() => {}); });
+load().then(() => {
+  if (/updated=1/.test(location.hash)) { location.hash = "pane=" + pane; toast("Updated. You're now on Noodle " + S.version, false, 6000); }
+  if (["checking","downloading","installing"].includes(S.update.state)) watchUpdate(); }).catch(e => { document.body.innerHTML = `<p style="padding:30px">${esc(e.message)}</p>`; });
 </script>
 </body>
 </html>

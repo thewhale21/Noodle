@@ -68,7 +68,7 @@ foreach ($e in $edits) {
 # 3. Tests, so a broken build isn't tagged.
 if (Get-Command go -ErrorAction SilentlyContinue) {
   Write-Host "Running tests..." -ForegroundColor Cyan
-  $pk = "./internal/hooks", "./internal/engine", "./internal/store", "./internal/webui", "./internal/update", "./internal/settingsapi"
+  $pk = "./internal/hooks", "./internal/engine", "./internal/store", "./internal/webui", "./internal/update", "./internal/settingsapi", "./internal/achievements"
   if (-not $DryRun) { & go test -count=1 @pk; if ($LASTEXITCODE -ne 0) { Fail "tests failed. Nothing was committed (undo the version edits with: git checkout .)" } }
 } else { Write-Host "Go isn't installed here, skipping tests (GitHub runs them too)." -ForegroundColor Yellow }
 

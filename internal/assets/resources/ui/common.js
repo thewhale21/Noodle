@@ -10,7 +10,7 @@ async function api(name, body) {
   return j.data;
 }
 
-function toast(msg, isErr) {
+function toast(msg, isErr, ms) {
   const box = $("#toasts");
   const t = document.createElement("div");
   t.className = "toast" + (isErr ? " err" : "");
@@ -18,7 +18,7 @@ function toast(msg, isErr) {
   t.textContent = msg;
   box.replaceChildren(t);
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => t.remove(), isErr ? 5000 : 1600);
+  toast.t = setTimeout(() => t.remove(), ms || (isErr ? 5000 : 1600));
 }
 
 const fig = (char, name, size, cls = "") => `<img class="${cls}" alt="" width="${size}" height="${size}" src="/figures/${esc(char)}/${esc(name)}.svg">`;
@@ -39,3 +39,13 @@ document.addEventListener("keydown", e => {
   const n = items[(i + (/Right|Down/.test(e.key) ? 1 : items.length - 1)) % items.length];
   n.focus(); n.click();
 });
+
+// Runs fn now, or, while the mouse button is down, just after the click it is part of. Leaving a number box by
+// clicking a button redraws the page between the press and the release, and the click would be lost.
+let pressed = false, afterPress = null;
+document.addEventListener("pointerdown", () => { pressed = true; }, true);
+for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => {
+  pressed = false;
+  setTimeout(() => { const f = afterPress; afterPress = null; if (f) f(); }, 0);
+}, true);
+function settled(fn) { if (pressed) afterPress = fn; else fn(); }

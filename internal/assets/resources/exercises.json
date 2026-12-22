@@ -123,7 +123,7 @@
     "name": "Prayer stretch",
     "instruction": "Palms together at your chest, lower your hands.",
     "spec": "20 sec",
-    "durationSeconds": 30,
+    "durationSeconds": 20,
     "figure": "figures/wrist.svg",
     "steps": [
       "Stand or sit tall and bring your palms together in front of your chest, fingers pointing up.",
@@ -183,7 +183,7 @@
     "name": "Shake it out",
     "instruction": "Let your hands go loose and shake them out.",
     "spec": "15 sec",
-    "durationSeconds": 20,
+    "durationSeconds": 15,
     "figure": "figures/hand-shake.svg",
     "steps": [
       "Let your arms hang or bend your elbows a little.",
@@ -317,7 +317,7 @@
     "name": "Standing forward fold",
     "instruction": "Hinge forward and let your head and arms hang.",
     "spec": "20 sec",
-    "durationSeconds": 30,
+    "durationSeconds": 20,
     "figure": "figures/forward-fold.svg",
     "steps": [
       "Stand with your feet hip-width apart and your knees slightly bent.",
@@ -332,7 +332,7 @@
     "name": "Self-hug",
     "instruction": "Wrap your arms around yourself and round your upper back.",
     "spec": "20 sec",
-    "durationSeconds": 30,
+    "durationSeconds": 20,
     "figure": "figures/hug.svg",
     "steps": [
       "Wrap your arms around yourself as if you were giving yourself a big hug.",
@@ -347,7 +347,7 @@
     "name": "20-20-20 eye rest",
     "instruction": "Look at something 20 feet away for 20 seconds.",
     "spec": "20 sec",
-    "durationSeconds": 25,
+    "durationSeconds": 20,
     "figure": "figures/eyes.svg",
     "steps": [
       "Look away from your screen.",
@@ -377,7 +377,7 @@
     "name": "Palming",
     "instruction": "Cup your palms over closed eyes and rest.",
     "spec": "30 sec",
-    "durationSeconds": 35,
+    "durationSeconds": 30,
     "figure": "figures/palming.svg",
     "steps": [
       "Rub your palms together for a few seconds to warm them.",
@@ -422,7 +422,7 @@
     "name": "Temple massage",
     "instruction": "Make small circles at your temples.",
     "spec": "30 sec",
-    "durationSeconds": 35,
+    "durationSeconds": 30,
     "figure": "figures/temple.svg",
     "steps": [
       "Place your fingertips on your temples, just beside your eyes.",
@@ -467,7 +467,7 @@
     "name": "Marching on the spot",
     "instruction": "Lift your knees and swing your arms.",
     "spec": "30 sec",
-    "durationSeconds": 35,
+    "durationSeconds": 30,
     "figure": "figures/march.svg",
     "steps": [
       "Stand tall with your feet hip-width apart.",

@@ -92,3 +92,10 @@ func TestStatusesProgress(t *testing.T) {
 		}
 	}
 }
+
+func TestSmallHoursAreLateNotEarly(t *testing.T) {
+	s := Compute([]store.DoneEvent{de(at(5, 1), "a")}, at(5, 2), 37)
+	if s.EarlyBird || !s.NightOwl {
+		t.Fatalf("1am: %+v", s)
+	}
+}

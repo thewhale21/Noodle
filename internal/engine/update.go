@@ -23,27 +23,12 @@ type UpdateOffer struct {
 	Later   func(outcome string)
 }
 
-// updateBlocked is why the update card shouldn't pop up right now, or "". Unlike the reminders it doesn't
-// mind a card that has only just closed: it queues behind one that is still up.
-func (e *Engine) updateBlocked(now time.Time) string {
-	c, s := e.Store.Config(), e.Store.State()
-	switch {
-	case s.PausedUntil != nil && s.PausedUntil.After(now):
-		return "paused"
-	case c.QuietHours.Contains(now):
-		return "quiet hours"
-	case c.HoldDuringCalls && e.Env.OnCall != nil && e.Env.OnCall():
-		return "on a call"
-	}
-	return ""
-}
-
 // ShowUpdate asks whether to update. It returns false when it can't ask right now (paused, quiet hours, on a
 // call) so the caller can try again later; true means the offer was taken, shown now or queued behind a card.
 func (e *Engine) ShowUpdate(o UpdateOffer) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if reason := e.updateBlocked(time.Now()); reason != "" {
+	if reason := e.holding(time.Now()); reason != "" {
 		e.debug("update card not showing: %s", reason)
 		return false
 	}

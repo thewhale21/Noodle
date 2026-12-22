@@ -72,7 +72,12 @@ func (s *Server) Start() error {
 	return nil
 }
 
-func (s *Server) Close() { s.srv.Close() }
+func (s *Server) Close() {
+	s.srv.Close()
+	if s.ln != nil {
+		s.ln.Close() // in case Serve hadn't got going yet
+	}
+}
 
 // guard only answers requests addressed to the loopback host name we listen on, which stops DNS-rebinding
 // pages from reaching it under another name.

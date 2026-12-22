@@ -56,18 +56,10 @@ func nudgeExtras(kind string) map[string]any {
 
 // nudgeBlocked is why a reminder can't pop up right now, or "".
 func (e *Engine) nudgeBlocked(now time.Time) string {
-	c, s := e.Store.Config(), e.Store.State()
-	switch {
-	case s.PausedUntil != nil && s.PausedUntil.After(now):
-		return "paused"
-	case c.QuietHours.Contains(now):
-		return "quiet hours"
-	case c.HoldDuringCalls && e.Env.OnCall != nil && e.Env.OnCall():
-		return "on a call"
-	case now.Sub(e.lastCard) < MinCardGap:
+	if now.Sub(e.lastCard) < MinCardGap {
 		return "another card was just up"
 	}
-	return ""
+	return e.holding(now)
 }
 
 // nudgeTick shows a reminder when one is due. At most one per tick, drink first.
