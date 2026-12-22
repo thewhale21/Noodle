@@ -22,7 +22,17 @@ type AppWindow struct {
 // Focus brings the window to the front (restoring it if it was minimised).
 func (a *AppWindow) Focus() {
 	pShowWindow.Call(a.hwnd, 9) // SW_RESTORE
+	// Windows can refuse to let us take over from another program's window. Going topmost for an instant
+	// still lifts the window above the rest, so it never opens out of sight.
+	pSetWindowPos.Call(a.hwnd, ^uintptr(0), 0, 0, 0, 0, 0x0001|0x0002|swpNoActivate) // HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE
+	pSetWindowPos.Call(a.hwnd, ^uintptr(1), 0, 0, 0, 0, 0x0001|0x0002|swpNoActivate) // HWND_NOTOPMOST
 	pSetForegroundWindow.Call(a.hwnd)
+}
+
+// LetOthersComeForward lets the next program that asks bring its window to the front. It works while we're the
+// one in front, or were just started by it.
+func LetOthersComeForward() {
+	user32.NewProc("AllowSetForegroundWindow").Call(0xFFFFFFFF) // ASFW_ANY
 }
 
 func (a *AppWindow) Alive() bool {

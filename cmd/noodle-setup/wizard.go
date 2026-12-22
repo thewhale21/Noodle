@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"noodle/internal/assets"
@@ -21,6 +22,13 @@ func wizard(view *win.WebView) error {
 	j := &job{}
 	srv := webui.New(assets.Resources(), "setup.html", "Noodle Setup", assets.Icon)
 	closeCh := make(chan struct{}, 1)
+	finish := func() {
+		select {
+		case closeCh <- struct{}{}:
+		default:
+		}
+	}
+	var openSettings atomic.Bool // once this window has gone
 
 	srv.Handle("init", func(json.RawMessage) (any, error) {
 		dir := defaultInstallDir()
@@ -78,16 +86,18 @@ func wizard(view *win.WebView) error {
 		a := answersDir()
 		exe := filepath.Join(a, "noodle.exe")
 		switch in.What {
-		case "show", "settings", "intro":
+		case "settings": // this window makes way for it
+			openSettings.Store(true)
+			win.LetOthersComeForward() // while we're still the window in front and can say so
+			finish()
+			return map[string]any{}, nil
+		case "show", "intro":
 			return map[string]any{}, win.StartDetached(exe, in.What)
 		}
 		return nil, errors.New("unknown")
 	})
 	srv.Handle("finish", func(json.RawMessage) (any, error) {
-		select {
-		case closeCh <- struct{}{}:
-		default:
-		}
+		finish()
 		return map[string]any{}, nil
 	})
 
@@ -105,11 +115,23 @@ func wizard(view *win.WebView) error {
 	for i := 0; i < 120 && j.isRunning(); i++ { // closed mid-install: let it finish rather than leave half a Noodle
 		time.Sleep(500 * time.Millisecond)
 	}
-	for i := 0; i < 12; i++ { // best effort: the browser lets go of its files a moment after the window closes
-		if os.RemoveAll(setupViewDir()) == nil {
-			break
+	clean := func(tries int) bool { // the browser lets go of its files a moment after the window closes
+		for i := 0; i < tries; i++ {
+			if os.RemoveAll(setupViewDir()) == nil {
+				return true
+			}
+			time.Sleep(250 * time.Millisecond)
 		}
-		time.Sleep(250 * time.Millisecond)
+		return false
+	}
+	gone := clean(4)
+	if openSettings.Load() {
+		if err := win.StartDetached(filepath.Join(answersDir(), "noodle.exe"), "settings"); err != nil {
+			win.Error(title, "Noodle is installed, but its settings couldn't be opened:\n\n"+err.Error())
+		}
+	}
+	if !gone {
+		clean(8)
 	}
 	return nil
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1
+
+- "Open settings" at the end of the installer now closes the installer and opens Settings in its place.
+- Settings always opens in front of other windows, so it can't end up hidden behind them.
+
 ## 0.11.0
 
 - New Stats page: how many stretches you've done today and this week, each day of the week, the last 8 weeks, and which parts of the body you stretched. Drinks and posture checks have their own view.

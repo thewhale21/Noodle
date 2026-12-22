@@ -38,6 +38,7 @@ func main() {
 	if len(os.Args) > 1 {
 		switch strings.ToLower(os.Args[1]) {
 		case "settings", "/settings", "--settings":
+			win.LetOthersComeForward() // the Noodle that's already running
 			if cardsrv.SendEvent(cardsrv.DefaultAddr, "settings", time.Second) {
 				return // already running: it opens the window
 			}
@@ -110,6 +111,7 @@ type app struct {
 func runApp(openSettings, justUpdated bool) {
 	runtime.LockOSThread() // the tray's message loop must stay on this thread
 	if !win.SingleInstance(`Local\NoodleStretchApp`) {
+		win.LetOthersComeForward()
 		cardsrv.SendEvent(cardsrv.DefaultAddr, "settings", time.Second) // opening it again opens its settings
 		return
 	}
