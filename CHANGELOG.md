@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- Cards stay on your main screen instead of following the mouse. Pick another screen, or go back to following, in Settings > Look and feel.
+- Work days and hours: Noodle can keep quiet on days off and outside the times you set. It's in Settings > Reminders and in setup.
+- Weekends no longer break a streak. With work hours on, your own days off don't either.
+- Not this one: the arrows on a stretch card swap it for another.
+- Weekly summary: a card near the end of your last working day with your stretches, streak and next badge.
+
 ## 0.6.1
 
 - Settings opens by itself after an update, so you can see the new version is running.

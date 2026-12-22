@@ -46,10 +46,10 @@ var Defs = []Def{
 	{"s250", "Stretch veteran", "Finish 250 stretches.", "trophy", fixed(250), func(s Stats) int { return s.Stretches }},
 	{"s500", "Noodle master", "Finish 500 stretches.", "trophy", fixed(500), func(s Stats) int { return s.Stretches }},
 
-	{"streak3", "On a roll", "Stretch 3 days in a row.", "flame", fixed(3), func(s Stats) int { return s.BestStreak }},
-	{"streak7", "Week warrior", "Stretch 7 days in a row.", "flame", fixed(7), func(s Stats) int { return s.BestStreak }},
-	{"streak14", "Fortnight flexer", "Stretch 14 days in a row.", "flame", fixed(14), func(s Stats) int { return s.BestStreak }},
-	{"streak30", "Unbreakable", "Stretch 30 days in a row.", "flame", fixed(30), func(s Stats) int { return s.BestStreak }},
+	{"streak3", "On a roll", "Stretch 3 days in a row. Days off don't break it.", "flame", fixed(3), func(s Stats) int { return s.BestStreak }},
+	{"streak7", "Week warrior", "Stretch 7 days in a row. Days off don't break it.", "flame", fixed(7), func(s Stats) int { return s.BestStreak }},
+	{"streak14", "Fortnight flexer", "Stretch 14 days in a row. Days off don't break it.", "flame", fixed(14), func(s Stats) int { return s.BestStreak }},
+	{"streak30", "Unbreakable", "Stretch 30 days in a row. Days off don't break it.", "flame", fixed(30), func(s Stats) int { return s.BestStreak }},
 
 	{"day5", "High five", "Finish 5 stretches in one day.", "spark", fixed(5), func(s Stats) int { return s.MaxDay }},
 	{"day10", "Stretch marathon", "Finish 10 stretches in one day.", "spark", fixed(10), func(s Stats) int { return s.MaxDay }},
@@ -90,8 +90,19 @@ func day(t time.Time) time.Time {
 	return time.Date(y, m, d, 12, 0, 0, 0, t.Location())
 }
 
+// missed reports whether a working day lies between two days (at noon) with nothing done in between.
+func missed(from, to time.Time, workDay func(time.Weekday) bool) bool {
+	for d, i := day(from.AddDate(0, 0, 1)), 0; d.Before(to); d, i = day(d.AddDate(0, 0, 1)), i+1 {
+		if workDay(d.Weekday()) || i > 7 {
+			return true
+		}
+	}
+	return false
+}
+
 // Compute works the stats out from finished events (oldest first). totalExercises is how many exercises exist.
-func Compute(ev []store.DoneEvent, now time.Time, totalExercises int) Stats {
+// workDay says which weekdays count: a streak runs on over the others.
+func Compute(ev []store.DoneEvent, now time.Time, totalExercises int, workDay func(time.Weekday) bool) Stats {
 	st := Stats{TotalExercises: totalExercises}
 	loc := now.Location()
 	distinct, areas := map[string]bool{}, map[store.Focus]bool{}
@@ -135,14 +146,14 @@ func Compute(ev []store.DoneEvent, now time.Time, totalExercises int) Stats {
 	sort.Slice(days, func(i, j int) bool { return days[i].Before(days[j]) })
 	run := 0
 	for i, d := range days {
-		if i > 0 && d.Sub(days[i-1]) < 36*time.Hour {
+		if i > 0 && !missed(days[i-1], d, workDay) {
 			run++
 		} else {
 			run = 1
 		}
 		st.BestStreak = max(st.BestStreak, run)
 	}
-	if n := len(days); n > 0 && day(now).Sub(days[n-1]) < 36*time.Hour { // alive when the last day was today or yesterday
+	if n := len(days); n > 0 && !missed(days[n-1], day(now), workDay) { // today may still be to come
 		st.Streak = run
 	}
 	return st
@@ -182,4 +193,62 @@ func Statuses(s Stats, unlocked map[string]time.Time) []Status {
 		out = append(out, st)
 	}
 	return out
+}
+
+// Week is what happened in one week, for the summary card.
+type Week struct {
+	Stretches, LastWeek, Days, Drinks, Postures int
+	Top                                         string // the exercise done most, if any was done more than once
+	TopCount                                    int
+}
+
+// WeekOf sums up the week now falls in, from Monday.
+func WeekOf(ev []store.DoneEvent, now time.Time) Week {
+	var w Week
+	mon := store.WeekStart(now)
+	prev := mon.AddDate(0, 0, -7)
+	days, per := map[time.Time]bool{}, map[string]int{}
+	for i := len(ev) - 1; i >= 0; i-- { // newest first, so years of history don't matter
+		t := ev[i].T.In(now.Location())
+		if t.Before(prev) {
+			break
+		}
+		nudge := store.IsNudge(ev[i].Exercise)
+		switch {
+		case t.Before(mon):
+			if !nudge {
+				w.LastWeek++
+			}
+		case ev[i].Exercise == store.NudgeDrink:
+			w.Drinks++
+		case nudge:
+			w.Postures++
+		default:
+			w.Stretches++
+			days[day(t)] = true
+			id := ev[i].Exercise
+			per[id]++
+			if per[id] > 1 && per[id] > w.TopCount {
+				w.Top, w.TopCount = id, per[id]
+			}
+		}
+	}
+	w.Days = len(days)
+	return w
+}
+
+// Next is the badge closest to being earned.
+func Next(s Stats, unlocked map[string]time.Time) (Def, bool) {
+	var best Def
+	share := 0.0
+	for _, d := range Defs {
+		v, g := d.Value(s), d.Goal(s)
+		if _, ok := unlocked[d.ID]; ok || v >= g {
+			continue
+		}
+		if f := float64(v) / float64(g); f > share {
+			best, share = d, f
+		}
+	}
+	return best, share > 0
 }

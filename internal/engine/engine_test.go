@@ -585,3 +585,96 @@ func TestExistingHistoryIsCreditedQuietly(t *testing.T) {
 		t.Fatalf("old badge announced again: %q", u)
 	}
 }
+
+func TestSwapShowsAnotherStretch(t *testing.T) {
+	e, fc, st := setup(t, nil)
+	e.HandleEvent("show")
+	e.HandleAction("hover:on")
+	e.HandleAction("swap")
+	if fc.nShows() != 2 || fc.shows[1]["id"] == fc.shows[0]["id"] || fc.lastHide() != "" {
+		t.Fatalf("shows %d, hide %q", fc.nShows(), fc.lastHide())
+	}
+	if st.DoneToday() != 0 {
+		t.Fatal("a swap counted as a stretch")
+	}
+	e.HandleAction("start")
+	e.HandleAction("swap") // too late once it's running
+	if fc.nShows() != 2 {
+		t.Fatal("swapped a running set")
+	}
+	e.HandleAction("done")
+	if st.DoneToday() != 1 {
+		t.Fatal("the swapped-in stretch didn't count")
+	}
+}
+
+func TestNoSwapWithOneExercise(t *testing.T) {
+	e, fc, _ := setup(t, func(c *store.Config) { c.EnabledExercises = []string{"a"} })
+	e.HandleEvent("show")
+	e.HandleAction("swap")
+	if fc.nShows() != 1 || fc.shows[0]["canSwap"] != false {
+		t.Fatalf("shows %d canSwap %v", fc.nShows(), fc.shows[0]["canSwap"])
+	}
+}
+
+func TestOffTheClock(t *testing.T) {
+	tomorrow := int(time.Now().AddDate(0, 0, 1).Weekday())
+	e, fc, _ := setup(t, func(c *store.Config) {
+		c.Mode, c.CooldownMinutes = "timer", 20
+		c.WorkHours = store.WorkHours{Enabled: true, Days: []int{tomorrow}, Start: "09:00", End: "17:00"}
+	})
+	e.timerSince = time.Now().Add(-time.Hour)
+	e.TimerTick()
+	if fc.nShows() != 0 || e.BlockedReason(time.Now()) != OutsideHours {
+		t.Fatalf("shows %d, reason %q", fc.nShows(), e.BlockedReason(time.Now()))
+	}
+	if d := time.Until(e.TimerDue()); d < 19*time.Minute {
+		t.Fatalf("the interval should start with the working day, due in %v", d)
+	}
+	e.HandleEvent("show") // asking for one always works
+	if fc.nShows() != 1 {
+		t.Fatal("manual card blocked")
+	}
+}
+
+func TestSummaryCard(t *testing.T) {
+	e, fc, st := setup(t, nil)
+	st.Log("a", "done")
+	st.Log("a", "done")
+	e.HandleEvent("show-summary")
+	p := fc.shows[0]
+	if p["id"] != SummaryID || p["instruction"] != "2 stretches on 1 day." || p["noSnooze"] != true {
+		t.Fatalf("%v", p)
+	}
+	e.HandleAction("done")
+	if n := len(st.DoneEvents()); n != 2 {
+		t.Fatalf("the summary was logged: %d", n)
+	}
+}
+
+func TestSummaryShowsOnceOnTheLastDay(t *testing.T) {
+	now := time.Now()
+	if now.Hour() == 0 || now.Hour() == 23 {
+		t.Skip("too close to midnight")
+	}
+	at := now.Add(30 * time.Minute).Format("15:04") // an hour before the end is half an hour ago
+	e, fc, st := setup(t, func(c *store.Config) {
+		c.Mode = "claude"
+		c.WorkHours = store.WorkHours{Enabled: true, Days: []int{int(now.Weekday())}, Start: "00:00", End: at}
+	})
+	e.TimerTick()
+	if fc.nShows() != 0 {
+		t.Fatal("summed up an empty week")
+	}
+	st.Log("a", "done")
+	e.TimerTick()
+	if fc.nShows() != 1 || fc.shows[0]["id"] != SummaryID {
+		t.Fatalf("no summary: %d", fc.nShows())
+	}
+	e.HandleAction("done")
+	e.lastCard = time.Time{}
+	e.TimerTick()
+	if fc.nShows() != 1 {
+		t.Fatal("shown twice in a week")
+	}
+}

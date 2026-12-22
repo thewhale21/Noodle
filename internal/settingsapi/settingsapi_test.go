@@ -30,7 +30,9 @@ func (f *fakeSys) Blocked() string         { return "" }
 func (f *fakeSys) Pause(t *time.Time)      { f.paused = t }
 func (f *fakeSys) ShowNow()                { f.shown++ }
 func (f *fakeSys) ShowNudge(kind string)   { f.shown++ }
+func (f *fakeSys) Screens() []Screen       { return nil }
 func (f *fakeSys) Intro()                  {}
+func (f *fakeSys) ShowSummary()            {}
 func (f *fakeSys) RestartTimer()           { f.restart++ }
 func (f *fakeSys) Login() bool             { return f.login }
 func (f *fakeSys) SetLogin(on bool) error  { f.login = on; return nil }

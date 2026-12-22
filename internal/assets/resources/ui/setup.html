@@ -41,7 +41,7 @@
   .field .input { flex: 1; user-select: text; }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
   .pick { appearance: none; border: 2px solid transparent; background: var(--bg); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 10px; text-align: center; cursor: pointer; transition: border-color .12s; }
   .pick:hover { border-color: var(--line-strong); }
   .pick[aria-checked="true"] { border-color: var(--bar); background: color-mix(in srgb, var(--track) 55%, var(--bg)); }
@@ -161,6 +161,7 @@ async function boot() {
   A = {
     installDir: I.installDir, mode: c.mode, cooldownMinutes: c.cooldownMinutes, delaySeconds: c.delaySeconds,
     quietEnabled: c.quietHours.enabled, quietStart: c.quietHours.start, quietEnd: c.quietHours.end,
+    workEnabled: c.workHours.enabled, workDays: c.workHours.days, workStart: c.workHours.start, workEnd: c.workHours.end,
     hold: c.holdDuringCalls, announce: c.announce,
     focus: c.focus === "custom" ? "all" : c.focus, character: c.character,
     atLogin: true, startMenu: true, connect: c.mode === "claude" && !I.connected,
@@ -265,6 +266,8 @@ const VIEWS = {
       <h1>Fit around your day</h1>
       <p class="lead">So a stretch never lands at a bad moment.</p>
       <div class="group">
+        ${sw("work", A.workEnabled, "Only in my work hours", "No cards on days off, and days off never break a streak.")}
+        ${A.workEnabled ? `<div class="sub" style="padding:0 16px 14px">${dayChips(A.workDays)}<div class="times" style="margin-top:10px"><input class="input num" type="time" id="ws" value="${esc(A.workStart)}" aria-label="Work starts" data-k="ws"><span class="muted">to</span><input class="input num" type="time" id="we" value="${esc(A.workEnd)}" aria-label="Work ends" data-k="we"></div></div>` : ""}
         ${sw("hold", A.hold, "Hold during calls", "No cards while your microphone or camera is in use.")}
         ${sw("quiet", A.quietEnabled, "Quiet hours", "No cards between these times.")}
         ${A.quietEnabled ? `<div class="sub" style="padding:0 16px 14px"><div class="times"><input class="input num" type="time" id="qs" value="${esc(A.quietStart)}" aria-label="Quiet from" data-k="qs"><span class="muted">to</span><input class="input num" type="time" id="qe" value="${esc(A.quietEnd)}" aria-label="Quiet until" data-k="qe"></div></div>` : ""}
@@ -313,6 +316,7 @@ const VIEWS = {
       <div class="sect"><h3>Your setup</h3></div>
       <div class="card pad"><dl class="sum" style="margin:0">
         <dt>Reminders</dt><dd>${esc(when)}</dd><dt>Focus</dt><dd>${f ? f.title : "Everything"} with ${esc(castName(A.character))}</dd>
+        ${A.workEnabled ? `<dt>Hours</dt><dd>${daysLabel(A.workDays)}, ${esc(A.workStart)} to ${esc(A.workEnd)}</dd>` : ""}
         <dt>Extras</dt><dd>${[A.drink.enabled ? "drink every " + minLabel(A.drink.everyMinutes) : "", A.posture.enabled ? "posture every " + minLabel(A.posture.everyMinutes) : ""].filter(Boolean).join(", ") || "none"}</dd><dt>Keeps quiet</dt><dd>${[A.hold ? "during calls" : "", A.quietEnabled ? A.quietStart + " to " + A.quietEnd : ""].filter(Boolean).join(", ") || "never"}</dd></dl></div>`,
       bar: nav(true, I.existing ? "Update Noodle" : "Install Noodle"), after: () => { if (A.connect && plan === null) loadPlan(); } };
   },
@@ -396,11 +400,12 @@ document.addEventListener("click", async e => {
   else if (d.mode) { A.mode = d.mode; A.connect = d.mode === "claude"; plan = null; rerender(); }
   else if (d.iv) { A.cooldownMinutes = Number(d.iv); rerender(); }
   else if (d.nv) { const [k, v] = d.nv.split(":"); A[k].everyMinutes = Number(v); rerender(); }
+  else if (d.day) { const n = toggleDay(A.workDays, Number(d.day)); if (n.length) { A.workDays = n; rerender(); } else toast("Keep at least one day on", true); }
   else if (d.focus) { A.focus = d.focus; rerender(); }
   else if (d.char) { A.character = d.char; setPose(STEPS[step].pose); rerender(); }
   else if (d.sw) {
     const on = t.getAttribute("aria-checked") !== "true";
-    const m = { hold: "hold", quiet: "quietEnabled", announce: "announce", atLogin: "atLogin", startMenu: "startMenu", connect: "connect" };
+    const m = { hold: "hold", work: "workEnabled", quiet: "quietEnabled", announce: "announce", atLogin: "atLogin", startMenu: "startMenu", connect: "connect" };
     if (d.sw === "drink" || d.sw === "posture") A[d.sw].enabled = on; else A[m[d.sw]] = on;
     if (d.sw === "connect") plan = null; rerender();
   }
@@ -408,6 +413,8 @@ document.addEventListener("click", async e => {
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.id === "iv") { const v = Math.max(1, Math.min(1440, Math.round(Number(t.value) || 20))); A.cooldownMinutes = v; const at = step; settled(() => { if (view === "step" && step === at) rerender(); }); }
+  else if (t.id === "ws") A.workStart = t.value || A.workStart;
+  else if (t.id === "we") A.workEnd = t.value || A.workEnd;
   else if (t.id === "qs") A.quietStart = t.value || A.quietStart;
   else if (t.id === "qe") A.quietEnd = t.value || A.quietEnd;
 });

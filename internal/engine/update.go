@@ -34,7 +34,7 @@ func (e *Engine) ShowUpdate(o UpdateOffer) bool {
 	}
 	e.update = &o
 	if e.current != nil || e.welcomeShowing {
-		e.enqueue("update")
+		e.enqueue(UpdateID)
 		return true
 	}
 	e.showUpdate()

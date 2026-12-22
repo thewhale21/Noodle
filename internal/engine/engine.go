@@ -120,7 +120,7 @@ func (e *Engine) changed() {
 
 // ---- Page actions ----
 
-// HandleAction takes what the card page reports: start, done, snooze, stop, howto, hover:on/off,
+// HandleAction takes what the card page reports: start, done, snooze, swap, stop, howto, hover:on/off,
 // welcome-close, welcome-try, focus:<id>, and window-closed (the window was closed by hand).
 func (e *Engine) HandleAction(action string) {
 	e.mu.Lock()
@@ -132,6 +132,8 @@ func (e *Engine) HandleAction(action string) {
 		e.finish("done")
 	case action == "snooze":
 		e.finish("snoozed")
+	case action == "swap":
+		e.swap()
 	case action == "stop":
 		e.finish("stopped")
 	case action == "howto":
@@ -186,6 +188,8 @@ func (e *Engine) HandleEvent(name string) {
 		e.showNow()
 	case "intro":
 		e.showWelcome()
+	case "show-summary":
+		e.showSummary()
 	case "show-" + store.NudgeDrink:
 		e.showNudge(store.NudgeDrink)
 	case "show-" + store.NudgePosture:
@@ -273,8 +277,10 @@ func (e *Engine) drainQueue() {
 		switch kind {
 		case "stretch":
 			e.show(ManualSubtitle)
-		case "update":
+		case UpdateID:
 			e.showUpdate()
+		case SummaryID:
+			e.showSummary()
 		default:
 			e.showNudge(kind)
 		}
@@ -342,7 +348,13 @@ func (e *Engine) TimerTick() {
 			e.nudgeSince[k] = now
 		}
 	}
-	if e.stretchTick(idle) {
+	if !e.Store.Config().WorkHours.Contains(time.Now()) { // the first card is a full interval into the working day
+		e.timerSince = time.Now()
+		for k := range e.nudgeSince {
+			e.nudgeSince[k] = e.timerSince
+		}
+	}
+	if e.stretchTick(idle) || e.summaryTick(idle) {
 		return
 	}
 	e.nudgeTick(idle)
@@ -398,7 +410,10 @@ func (e *Engine) blockedReason(now time.Time) string {
 	return ""
 }
 
-// holding is why no card of any kind should pop up by itself right now (paused, quiet hours, on a call), or "".
+// OutsideHours is the reason given on days off and outside work hours.
+const OutsideHours = "outside your hours"
+
+// holding is why no card of any kind should pop up by itself right now (paused, quiet hours, outside work hours, on a call), or "".
 func (e *Engine) holding(now time.Time) string {
 	c, s := e.Store.Config(), e.Store.State()
 	switch {
@@ -406,6 +421,8 @@ func (e *Engine) holding(now time.Time) string {
 		return "paused"
 	case c.QuietHours.Contains(now):
 		return "quiet hours"
+	case !c.WorkHours.Contains(now):
+		return OutsideHours
 	case c.HoldDuringCalls && e.Env.OnCall != nil && e.Env.OnCall():
 		return "on a call"
 	}
@@ -434,6 +451,22 @@ func (e *Engine) show(subtitle string) {
 	e.present(list[idx], idx+1, len(list), subtitle)
 }
 
+// swap changes the stretch on the card for the next one in the rotation ("Not this one"). It isn't a snooze:
+// the card stays, and the timing with it.
+func (e *Engine) swap() {
+	ex := e.current
+	if ex == nil || e.started || isNotice(ex.ID) || store.IsNudge(ex.ID) || len(e.Store.EnabledExercises(e.Store.Config())) < 2 {
+		return
+	}
+	e.Store.Log(ex.ID, "swapped")
+	hovering := e.hovering
+	e.show(ManualSubtitle)
+	if e.current != nil && hovering { // the pointer hasn't moved: keep holding the card for it
+		e.hovering = true
+		e.scheduleDismiss()
+	}
+}
+
 func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 	c := e.Store.Config()
 	e.current = &ex
@@ -449,6 +482,7 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 		"index": index, "total": total, "doneToday": e.Store.DoneToday(),
 		"steps": steps, "tip": ex.Tip, "expand": c.ExpandSteps,
 		"snoozeMinutes": c.SnoozeMinutes, "announce": c.Announce,
+		"canSwap": total > 1,
 	}
 	if ex.ID == UpdateID {
 		for k, v := range updateExtras(e.update) {
@@ -456,6 +490,12 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 		}
 		payload["doneToday"], payload["announce"] = 0, false
 		payload["expand"] = false
+	} else if ex.ID == SummaryID {
+		for k, v := range summaryExtras() {
+			payload[k] = v
+		}
+		payload["doneToday"], payload["announce"] = 0, false
+		payload["expand"] = c.ExpandSteps && len(steps) > 0
 	} else if store.IsNudge(ex.ID) {
 		for k, v := range nudgeExtras(ex.ID) {
 			payload[k] = v
@@ -463,7 +503,7 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 		payload["doneToday"], payload["announce"] = e.Store.CountToday(ex.ID), false
 		payload["expand"] = c.ExpandSteps && len(steps) > 0
 	}
-	if ex.ID != UpdateID {
+	if !isNotice(ex.ID) {
 		extra := store.DoneEvent{T: time.Now(), Exercise: ex.ID}
 		if text := unlockText(e.newlyEarned(&extra)); text != "" {
 			payload["unlock"] = text
@@ -481,7 +521,7 @@ func (e *Engine) present(ex store.Exercise, index, total int, subtitle string) {
 	}
 	e.debug("show %s (%d of %d)", ex.ID, index, total)
 	e.Card.Show(payload, c.Position, c.Inset, "showCard")
-	if payload["expand"] == true || ex.ID == UpdateID {
+	if payload["expand"] == true || isNotice(ex.ID) {
 		e.armDismiss(ReadingSeconds, "ignored")
 	} else {
 		e.armDismiss(WaitSeconds, "ignored")
@@ -615,7 +655,7 @@ func (e *Engine) finish(outcome string) {
 	e.current = nil
 	e.started, e.hovering = false, false
 	e.cancelDismiss()
-	if ex.ID != UpdateID {
+	if !isNotice(ex.ID) {
 		e.Store.Log(ex.ID, outcome)
 		if outcome == "done" {
 			e.recordAchievements()

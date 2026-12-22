@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // DefaultDir is where config.json, state.json and the log live.
@@ -21,6 +22,51 @@ type quietPatch struct {
 	Enabled *bool   `json:"enabled"`
 	Start   *string `json:"start"`
 	End     *string `json:"end"`
+}
+
+type hoursPatch struct {
+	Enabled *bool   `json:"enabled"`
+	Days    *[]int  `json:"days"`
+	Start   *string `json:"start"`
+	End     *string `json:"end"`
+}
+
+func (h *hoursPatch) apply(to *WorkHours) error {
+	if h == nil {
+		return nil
+	}
+	if h.Days != nil {
+		var days []int
+		for d := 0; d < 7; d++ {
+			if slices.Contains(*h.Days, d) {
+				days = append(days, d)
+			}
+		}
+		if len(days) == 0 {
+			return fmt.Errorf("keep at least one day on")
+		}
+		to.Days = days
+	}
+	if err := setTimes(h.Start, &to.Start, h.End, &to.End); err != nil {
+		return err
+	}
+	if h.Enabled != nil {
+		to.Enabled = *h.Enabled
+	}
+	return nil
+}
+
+func setTimes(start, toStart, end, toEnd *string) error {
+	for _, t := range [][2]*string{{start, toStart}, {end, toEnd}} {
+		if t[0] == nil {
+			continue
+		}
+		if _, ok := minutes(*t[0]); !ok {
+			return fmt.Errorf("%q isn't a time like 22:00", *t[0])
+		}
+		*t[1] = *t[0]
+	}
+	return nil
 }
 
 type nudgePatch struct {
@@ -51,7 +97,10 @@ type patchT struct {
 	CooldownMinutes  *float64    `json:"cooldownMinutes"`
 	SnoozeMinutes    *float64    `json:"snoozeMinutes"`
 	Position         *string     `json:"position"`
+	Screen           *string     `json:"screen"`
 	QuietHours       *quietPatch `json:"quietHours"`
+	WorkHours        *hoursPatch `json:"workHours"`
+	WeeklySummary    *bool       `json:"weeklySummary"`
 	EnabledExercises *[]string   `json:"enabledExercises"`
 	Character        *string     `json:"character"`
 	ExpandSteps      *bool       `json:"expandSteps"`
@@ -117,6 +166,12 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 			return c, fmt.Errorf("unknown corner %q", *p.Position)
 		}
 	}
+	if p.Screen != nil {
+		if *p.Screen == "" || len(*p.Screen) > 64 {
+			return c, fmt.Errorf("unknown screen %q", *p.Screen)
+		}
+		c.Screen = *p.Screen
+	}
 	if p.Character != nil {
 		ok := false
 		for _, k := range Casts {
@@ -131,18 +186,15 @@ func (s *Store) Patch(raw []byte) (Config, error) {
 		if q.Enabled != nil {
 			c.QuietHours.Enabled = *q.Enabled
 		}
-		for _, t := range []struct {
-			in  *string
-			out *string
-		}{{q.Start, &c.QuietHours.Start}, {q.End, &c.QuietHours.End}} {
-			if t.in == nil {
-				continue
-			}
-			if _, ok := minutes(*t.in); !ok {
-				return c, fmt.Errorf("%q isn't a time like 22:00", *t.in)
-			}
-			*t.out = *t.in
+		if err := setTimes(q.Start, &c.QuietHours.Start, q.End, &c.QuietHours.End); err != nil {
+			return c, err
 		}
+	}
+	if err := p.WorkHours.apply(&c.WorkHours); err != nil {
+		return c, err
+	}
+	if p.WeeklySummary != nil {
+		c.WeeklySummary = *p.WeeklySummary
 	}
 	if p.ExpandSteps != nil {
 		c.ExpandSteps = *p.ExpandSteps

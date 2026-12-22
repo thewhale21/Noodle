@@ -150,10 +150,16 @@
   button.b span { display: inline-block; }
   button.b:hover { background: var(--btn-hover); }
   button.b:active { transform: scale(.94); transition: background-color .15s ease, transform .07s ease-out; }
+  button.b.swap { padding: 0; width: 26px; flex: none; display: none; place-items: center; }
+  button.b.swap svg { width: 14px; height: 14px; }
+  .card.can-swap:not(.running):not(.finished) button.b.swap { display: grid; }
+  .card.no-snooze #secondary { display: none; }
+  .card.notice .safety { display: none; }
   button.b.primary { background: var(--primary); color: var(--on-primary); }
   button.b.primary:hover { background: var(--primary-hover); }
   button:focus-visible { outline: 2px solid var(--bar); outline-offset: 2px; }
-  .left { margin-left: auto; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .card.can-swap .controls { gap: 4px; }
+  .left { margin-left: auto; white-space: nowrap; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
   .note { display: flex; align-items: center; gap: 8px; height: 24px; font-weight: 600; visibility: hidden; pointer-events: none; }
   .note svg { flex: none; width: 18px; height: 18px; display: block; }
 
@@ -282,6 +288,7 @@
                 <div class="controls" id="controls">
                   <button class="b primary" id="primary"><span id="primaryLabel">Start</span></button>
                   <button class="b" id="secondary"><span id="secondaryLabel">Snooze</span></button>
+                  <button class="b swap" id="swap" title="Not this one. Show me another" aria-label="Not this one, show me another"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5 H12 M9.5 3 L12 5.5 L9.5 8 M13.5 10.5 H4 M6.5 8 L4 10.5 L6.5 13"/></svg></button>
                   <span class="left" id="left"></span>
                 </div>
                 <div class="note" id="note" aria-live="polite"><span id="noteIcon"></span><span id="noteText"></span></div>
@@ -737,6 +744,8 @@
   // "45 sec" next to Start, unless the spec already says how long.
   const lengthLabel = (s, spec) => /\b(sec|min)\b/.test(spec || "") || !s ? "" : s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} sec`;
 
+  const hideLabel = () => card.classList.contains("notice") ? "Hide" : "Hide steps";
+
   function fillExercise(p) {
     mode = "card";
     clearCard();
@@ -745,8 +754,11 @@
     celebrating = waving = null;
     nudged = interacted = hovering = false;
     ex = { state: "ready", kind: p.kind || "", tag: p.tag || "", duration: p.durationSeconds || 0, doneToday: p.doneToday || 0,
-           snooze: p.snoozeMinutes || 10, unlock: p.unlock || "", bye: p.byeText || "", howLabel: p.howLabel || "How to", wave: p.waveSVG || "", peek: false, nudgeAfter: p.nudgeAfter };
+           snooze: p.snoozeMinutes || 10, unlock: p.unlock || "", bye: p.byeText || "", howLabel: p.howLabel || "How to", doneText: p.doneText || "", wave: p.waveSVG || "", peek: false, nudgeAfter: p.nudgeAfter };
     card.classList.remove("stopped", "welcome", "setup-open", "pick-open", "running", "finished", "open");
+    card.classList.toggle("can-swap", !!p.canSwap && !p.kind);
+    card.classList.toggle("no-snooze", !!p.noSnooze);
+    card.classList.toggle("notice", p.kind === "update" || p.kind === "summary");
     $("name").textContent = p.name || "";
     $("instruction").textContent = p.instruction || "";
     $("spec").textContent = p.spec || "";
@@ -769,11 +781,11 @@
     $("tip").style.display = p.tip ? "" : "none";
     $("howto").style.visibility = steps.length ? "visible" : "hidden";
     $("howtoLabel").textContent = ex.howLabel;
-    $("stepsHead").textContent = ex.kind === "update" ? "What's new" : "How to do it";
+    $("stepsHead").textContent = p.stepsHead || (ex.kind === "update" ? "What's new" : "How to do it");
     const open = !!p.expand && steps.length > 0;
     card.classList.toggle("open", open);
     $("howto").setAttribute("aria-expanded", open);
-    if (open) $("howtoLabel").textContent = "Hide steps";
+    if (open) $("howtoLabel").textContent = hideLabel();
     setFigure(p);
     setPeek(p.peekSVG);
     prepAnnounce(p);
@@ -861,6 +873,8 @@
     if (ex.unlock) {
       showNote(TROPHY, "Unlocked: " + ex.unlock);
       rollMeta(ex.kind ? `${ex.tag} · ${n} today` : `${n} today`);
+    } else if (ex.doneText) {
+      showNote(CHECK, ex.doneText);
     } else if (ex.kind === "update") {
       showNote(CHECK, "Updating. Back in a few seconds.");
     } else if (ex.kind) {
@@ -906,7 +920,7 @@
   async function setOpen(open, fromUser) {
     if (card.classList.contains("open") === open) return;
     $("howto").setAttribute("aria-expanded", open);
-    morphLabel($("howtoLabel"), open ? "Hide steps" : ex.howLabel);
+    morphLabel($("howtoLabel"), open ? hideLabel() : ex.howLabel);
     if (fromUser) { interacted = true; clearTimeout(nudgeTimer); }
     if (open && fromUser) send({ action: "howto" });
     const items = [...$("stepList").children, $("tip"), $("steps").querySelector(".safety")];
@@ -951,7 +965,7 @@
   const WELCOME = [
     { title: "Hey, I'm {name}", text: "{fullName}. I'll pop up every so often to get you up and stretching." },
     { title: "Every so often", text: "I'll show up on the schedule you picked. To change it, click the noodle icon by the clock and choose Settings." },
-    { title: "You're the boss", text: "Press Start and I'll time you, or Snooze for later. How to has the steps. Pause me any time from the tray icon." },
+    { title: "You're the boss", text: "Press Start and I'll time you, or Snooze for later. The arrows swap it for another. Pause me from the tray icon." },
     { title: "What bugs you?", text: "Pick one and I'll lean on the right moves. Change it anytime in Settings.", pick: true },
     { title: "Quick desk check", text: "Stretching helps, a good setup helps more. Here's the short version.", setup: true },
   ];
@@ -1061,6 +1075,9 @@
   $("primary").addEventListener("click", () => ex.state === "ready" && !ex.kind ? startSet() : finishSet());
   $("secondary").addEventListener("click", () => {
     if (ex.state === "running") { interacted = true; stopClock(); send({ action: "stop" }); } else snooze();
+  });
+  $("swap").addEventListener("click", () => {
+    if (ex.state === "ready" && phase === "in") { interacted = true; clearTimeout(nudgeTimer); send({ action: "swap" }); }
   });
   $("howto").addEventListener("click", () => setOpen(!card.classList.contains("open"), true));
   card.addEventListener("mouseenter", () => { hovering = true; interacted = true; send({ action: "hover", value: true }); });

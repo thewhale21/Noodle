@@ -136,7 +136,8 @@ func runApp(openSettings, justUpdated bool) {
 		log.Log(berr.Error())
 		go win.Error("Noodle", "Noodle shows its cards in Microsoft Edge or Google Chrome, and couldn't find either.\n\nInstall one of them and restart Noodle.")
 	}
-	edge := &win.EdgeWindow{Browser: browser, Profile: filepath.Join(dir, "edge-profile"), Debug: log.Log}
+	edge := &win.EdgeWindow{Browser: browser, Profile: filepath.Join(dir, "edge-profile"), Debug: log.Log,
+		Screen: func() string { return st.Config().Screen }}
 	host := cardhost.New(assets.Resources(), srv, edge)
 	host.Debug = log.Log
 	host.AnimationsOff = func() bool { return !win.AnimationsOn() }

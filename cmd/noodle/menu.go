@@ -42,6 +42,12 @@ func (a *app) menu() []win.MenuItem {
 		items = append(items, info("Paused until "+clock(*p)), item("Resume", func() { a.eng.Pause(nil) }), sep())
 	} else if c.QuietHours.Contains(now) {
 		items = append(items, info("Quiet hours"), sep())
+	} else if !c.WorkHours.Contains(now) {
+		text := "Outside your hours"
+		if t := c.WorkHours.Next(now); !t.IsZero() {
+			text += ". Back " + t.Format("Mon 15:04")
+		}
+		items = append(items, info(text), sep())
 	} else if a.eng.BlockedReason(now) == "on a call" {
 		items = append(items, info("Holding cards: you're on a call"), sep())
 	} else if due := a.eng.TimerDue(); !due.IsZero() {

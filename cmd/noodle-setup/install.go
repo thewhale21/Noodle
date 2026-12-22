@@ -28,6 +28,10 @@ type answers struct {
 	QuietEnabled    bool        `json:"quietEnabled"`
 	QuietStart      string      `json:"quietStart"`
 	QuietEnd        string      `json:"quietEnd"`
+	WorkEnabled     bool        `json:"workEnabled"`
+	WorkDays        []int       `json:"workDays"`
+	WorkStart       string      `json:"workStart"`
+	WorkEnd         string      `json:"workEnd"`
 	Hold            bool        `json:"hold"`
 	Announce        bool        `json:"announce"`
 	Focus           string      `json:"focus"`
@@ -287,6 +291,9 @@ func writeConfig(a answers) error {
 		"mode": a.Mode, "cooldownMinutes": a.CooldownMinutes, "holdDuringCalls": a.Hold, "announce": a.Announce,
 		"focus": a.Focus, "character": a.Character,
 		"quietHours": map[string]any{"enabled": a.QuietEnabled, "start": a.QuietStart, "end": a.QuietEnd},
+	}
+	if len(a.WorkDays) > 0 {
+		patch["workHours"] = map[string]any{"enabled": a.WorkEnabled, "days": a.WorkDays, "start": a.WorkStart, "end": a.WorkEnd}
 	}
 	if a.DelaySeconds > 0 {
 		patch["delaySeconds"] = a.DelaySeconds

@@ -62,8 +62,11 @@ type Config struct {
 	CooldownMinutes          float64    `json:"cooldownMinutes"`
 	SnoozeMinutes            float64    `json:"snoozeMinutes"`
 	Position                 string     `json:"position"`
+	Screen                   string     `json:"screen"` // main, follow (the screen in use) or a monitor's id
 	Inset                    float64    `json:"inset"`
 	QuietHours               QuietHours `json:"quietHours"`
+	WorkHours                WorkHours  `json:"workHours"`        // only run on these days and times
+	WeeklySummary            bool       `json:"weeklySummary"`    // a "your week" card on the last working day
 	EnabledExercises         []string   `json:"enabledExercises"` // nil means all
 	Character                string     `json:"character"`
 	ExpandSteps              bool       `json:"expandSteps"`
@@ -104,9 +107,10 @@ func (c Config) NudgeFor(kind string) Nudge {
 func DefaultConfig() Config {
 	return Config{
 		Mode: "timer", DelaySeconds: 15, CooldownMinutes: 20, SnoozeMinutes: 10,
-		Position: "top-right", Inset: 16,
+		Position: "top-right", Screen: "main", Inset: 16,
 		QuietHours: QuietHours{Start: "22:00", End: "07:00"},
-		Character:  "rigatoni", Entrance: "card", HoldDuringCalls: true, Focus: string(FocusAll), CheckUpdates: true,
+		WorkHours:  WorkHours{Days: []int{1, 2, 3, 4, 5}, Start: "09:00", End: "17:30"}, WeeklySummary: true,
+		Character: "rigatoni", Entrance: "card", HoldDuringCalls: true, Focus: string(FocusAll), CheckUpdates: true,
 		Drink:   Nudge{Enabled: false, EveryMinutes: 45},
 		Posture: Nudge{Enabled: false, EveryMinutes: 30},
 	}
@@ -231,6 +235,8 @@ type State struct {
 
 	SkippedVersion  string     `json:"skippedVersion,omitempty"`  // the update the user chose to ignore
 	LastUpdateCheck *time.Time `json:"lastUpdateCheck,omitempty"` // last time GitHub was asked
+
+	LastSummary string `json:"lastSummary,omitempty"` // the Monday of the last week summed up
 
 	Achievements       map[string]time.Time `json:"achievements,omitempty"`       // unlocked achievement id -> when
 	AchievementsSeeded bool                 `json:"achievementsSeeded,omitempty"` // history was credited silently once

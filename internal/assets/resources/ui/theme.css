@@ -75,6 +75,7 @@ button, input, select { font: inherit; color: inherit; }
   appearance: none; border: 1.5px solid var(--line); background: var(--bg); color: var(--fg); height: 34px; padding: 0 14px;
   border-radius: 999px; font-weight: 600; cursor: pointer; transition: all .12s;
 }
+.chips.days { gap: 6px; } .days .chip { padding-left: 10px; padding-right: 10px; }
 .chip:hover { border-color: var(--line-strong); }
 .chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--track); border-color: var(--bar); color: var(--accent); }
 

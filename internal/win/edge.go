@@ -25,6 +25,7 @@ type EdgeWindow struct {
 	Browser string // path to msedge.exe or chrome.exe
 	Profile string // --user-data-dir
 	Debug   func(string)
+	Screen  func() string // which screen cards go on, see screenArea; nil means the main one
 
 	mu         sync.Mutex
 	hwnd       uintptr
@@ -48,6 +49,14 @@ func (w *EdgeWindow) debug(f string, a ...any) {
 	if w.Debug != nil {
 		w.Debug(fmt.Sprintf(f, a...))
 	}
+}
+
+// area is the usable part of the screen the card goes on.
+func (w *EdgeWindow) area() rect {
+	if w.Screen == nil {
+		return screenArea("main")
+	}
+	return screenArea(w.Screen())
 }
 
 func (w *EdgeWindow) args(url string, g cardhost.Geometry) string {
@@ -140,7 +149,7 @@ func (w *EdgeWindow) Open(url, title string, g cardhost.Geometry) error {
 	scale := dpiScale(hwnd)
 	ow := int32(math.Round(g.W*scale)) + int32(16*scale)
 	oh := int32(math.Round(g.H*scale)) + int32(48*scale)
-	wa := workArea()
+	wa := w.area()
 	x := wa.right - ow
 	if !g.AnchorRight {
 		x = wa.left

@@ -8,13 +8,17 @@ import (
 	"noodle/internal/store"
 )
 
+func (e *Engine) stats(ev []store.DoneEvent, now time.Time) achievements.Stats {
+	return achievements.Compute(ev, now, len(e.Store.Exercises), e.Store.Config().WorkDay)
+}
+
 // seedAchievements credits what the log already earned, once, so someone who has been using Noodle for weeks
 // isn't greeted with a pile of badges. Later unlocks are celebrated.
 func (e *Engine) seedAchievements() {
 	if e.Store.State().AchievementsSeeded {
 		return
 	}
-	got := achievements.Reached(achievements.Compute(e.Store.DoneEvents(), time.Now(), len(e.Store.Exercises)))
+	got := achievements.Reached(e.stats(e.Store.DoneEvents(), time.Now()))
 	now := time.Now().Truncate(time.Second)
 	e.Store.UpdateState(func(s *store.State) {
 		if s.Achievements == nil {
@@ -38,7 +42,7 @@ func (e *Engine) newlyEarned(extra *store.DoneEvent) []achievements.Def {
 	}
 	have := e.Store.State().Achievements
 	var out []achievements.Def
-	for _, d := range achievements.Reached(achievements.Compute(ev, time.Now(), len(e.Store.Exercises))) {
+	for _, d := range achievements.Reached(e.stats(ev, time.Now())) {
 		if _, ok := have[d.ID]; !ok {
 			out = append(out, d)
 		}

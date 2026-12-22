@@ -49,3 +49,14 @@ for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, (
   setTimeout(() => { const f = afterPress; afterPress = null; if (f) f(); }, 0);
 }, true);
 function settled(fn) { if (pressed) afterPress = fn; else fn(); }
+
+// Work days: 0 is Sunday, shown from Monday.
+const DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [0, "Sun"]];
+const dayChips = on => `<div class="chips days" role="group" aria-label="Days">${DAYS.map(([d, n]) => `<button class="chip" aria-pressed="${on.includes(d)}" data-day="${d}" data-k="day-${d}">${n}</button>`).join("")}</div>`;
+function toggleDay(on, d) { return on.includes(d) ? on.filter(x => x !== d) : [...on, d]; }
+function daysLabel(on) {
+  const i = DAYS.map(([d], k) => on.includes(d) ? k : -1).filter(k => k >= 0);
+  if (i.length === 7) return "Every day";
+  if (i.length > 2 && i[i.length - 1] - i[0] === i.length - 1) return DAYS[i[0]][1] + " to " + DAYS[i[i.length - 1]][1];
+  return i.map(k => DAYS[k][1]).join(", ");
+}

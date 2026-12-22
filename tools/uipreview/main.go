@@ -30,11 +30,15 @@ func (f *fake) Blocked() string         { return "" }
 func (f *fake) Pause(t *time.Time)      { f.paused = t }
 func (f *fake) ShowNow()                {}
 func (f *fake) ShowNudge(kind string)   {}
+func (f *fake) ShowSummary()            {}
 func (f *fake) Intro()                  {}
 func (f *fake) RestartTimer()           {}
 func (f *fake) Login() bool             { return true }
 func (f *fake) SetLogin(bool) error     { return nil }
-func (f *fake) Open(string)             {}
+func (f *fake) Screens() []settingsapi.Screen {
+	return []settingsapi.Screen{{ID: "1", Main: true, W: 2560, H: 1440}, {ID: "2", DX: -2240, W: 1920, H: 1080}}
+}
+func (f *fake) Open(string) {}
 
 func main() {
 	page := flag.String("page", "settings", "settings or setup")

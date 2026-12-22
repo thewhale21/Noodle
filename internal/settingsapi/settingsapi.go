@@ -8,10 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"noodle/internal/achievements"
 	"path/filepath"
 	"time"
 
+	"noodle/internal/achievements"
 	"noodle/internal/hooks"
 	"noodle/internal/store"
 	"noodle/internal/update"
@@ -27,11 +27,23 @@ type System interface {
 	Pause(until *time.Time)
 	ShowNow()
 	ShowNudge(kind string) // a drink or posture reminder, on request
+	ShowSummary()          // the "your week" card
 	Intro()
 	RestartTimer()
 	Login() bool
 	SetLogin(on bool) error
 	Open(path string)
+	Screens() []Screen
+}
+
+// Screen is one monitor. DX and DY say where its middle is, measured from the middle of the main one.
+type Screen struct {
+	ID   string `json:"id"`
+	Main bool   `json:"main"`
+	DX   int    `json:"dx"`
+	DY   int    `json:"dy"`
+	W    int    `json:"w"`
+	H    int    `json:"h"`
 }
 
 type API struct {
@@ -92,9 +104,9 @@ func (a *API) State() map[string]any {
 		"doneToday": a.Sys.DoneToday(), "drinksToday": a.Store.CountToday(store.NudgeDrink),
 		"posturesToday": a.Store.CountToday(store.NudgePosture), "blocked": "", "connected": connected,
 		"hookPath": hooks.Tilde(a.Hooks.Path), "loginOn": a.Sys.Login(),
-		"version": a.Version, "dataDir": a.DataDir,
+		"version": a.Version, "dataDir": a.DataDir, "screens": a.Sys.Screens(),
 	}
-	stats := achievements.Compute(a.Store.DoneEvents(), a.now(), len(a.Store.Exercises))
+	stats := achievements.Compute(a.Store.DoneEvents(), a.now(), len(a.Store.Exercises), c.WorkDay)
 	st["achievements"] = achievements.Statuses(stats, a.Store.State().Achievements)
 	st["streak"], st["bestStreak"], st["totalStretches"] = stats.Streak, stats.BestStreak, stats.Stretches
 	if a.Updates != nil {
@@ -108,6 +120,11 @@ func (a *API) State() map[string]any {
 	}
 	if c.QuietHours.Contains(now) {
 		st["blocked"] = "quiet hours"
+	} else if !c.WorkHours.Contains(now) {
+		st["blocked"] = "outside your hours"
+		if t := c.WorkHours.Next(now); !t.IsZero() {
+			st["backAt"] = t.Format(time.RFC3339)
+		}
 	} else if b := a.Sys.Blocked(); b != "" {
 		st["blocked"] = b
 	}
@@ -221,6 +238,8 @@ func (a *API) action(body json.RawMessage) (any, error) {
 		a.Sys.ShowNow()
 	case "intro":
 		a.Sys.Intro()
+	case "summary":
+		a.Sys.ShowSummary()
 	case "showDrink":
 		a.Sys.ShowNudge(store.NudgeDrink)
 	case "showPosture":

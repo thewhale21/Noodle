@@ -237,7 +237,7 @@ func (w *EdgeWindow) placeMeasured(g cardhost.Geometry, first bool) {
 	pGetWindowRect.Call(host, uintptr(unsafe.Pointer(&hr)))
 	var x, y int32
 	if first {
-		wa := workArea()
+		wa := w.area()
 		x, y = wa.left+pad, wa.top+pad
 		if g.AnchorRight {
 			x = wa.right - cardW - pad
@@ -599,7 +599,7 @@ func (w *EdgeWindow) Unpark(g cardhost.Geometry) {
 		pSetWindowPos.Call(host, ^uintptr(0), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
 		return
 	}
-	wa := workArea()
+	wa := w.area()
 	x, y := wa.left+pad, wa.top+pad
 	if g.AnchorRight {
 		x = wa.right - cardW - pad

@@ -48,7 +48,7 @@
   .pill.warn { background: var(--warn-bg); color: var(--warn); }
 
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
   .pick { appearance: none; border: 2px solid transparent; background: var(--bg); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 12px; text-align: center; cursor: pointer; transition: border-color .12s; }
   .pick:hover { border-color: var(--line-strong); }
   .pick[aria-checked="true"] { border-color: var(--bar); background: color-mix(in srgb, var(--track) 55%, var(--bg)); }
@@ -261,6 +261,7 @@ const VIEWS = {
     let big, tone = "";
     if (S.pausedUntil) { big = "Paused until " + clock(S.pausedUntil); tone = "warn"; }
     else if (S.blocked === "quiet hours") big = "Quiet hours. Back at " + c.quietHours.end;
+    else if (S.blocked === "outside your hours") big = "Off the clock." + (S.backAt ? " Back " + new Date(S.backAt).toLocaleDateString([], { weekday: "long" }) + " at " + c.workHours.start : "");
     else if (S.blocked === "on a call") big = "Holding cards: you're on a call";
     else if (S.nextDue) big = "Next stretch around " + clock(S.nextDue);
     else big = c.mode === "claude" ? "Waiting for Claude Code to get busy" : "Ready when you are";
@@ -287,6 +288,7 @@ const VIEWS = {
       <div class="sect"><h3>At a glance</h3></div>
       <div class="group">
         ${row("reminders", "Reminders", c.mode === "timer" ? "Every " + minLabel(c.cooldownMinutes) : "While Claude Code works")}
+        ${c.workHours.enabled ? row("reminders", "Work hours", daysLabel(c.workHours.days) + ", " + esc(c.workHours.start) + " to " + esc(c.workHours.end)) : ""}
         ${row("stretches", "Focus", f ? f.title : "Custom mix")}
         ${row("drink", "Drink reminders", nudgeRow("drink"))}
         ${row("posture", "Posture checks", nudgeRow("posture"))}
@@ -308,11 +310,12 @@ const VIEWS = {
         <div><div class="big" style="font-size:22px">${S.bestStreak || 0} ${S.bestStreak === 1 ? "day" : "days"}</div><div class="hint muted small">best streak</div></div>
         <div><div class="big" style="font-size:22px">${S.totalStretches || 0}</div><div class="hint muted small">stretches in total</div></div>
       </div>
+      <div class="group" style="margin-top:12px">${toggle("weeklySummary", S.config.weeklySummary, "Weekly summary", "A card with your week in numbers, near the end of your last working day.", '<button class="btn sm" data-act="summary">Show it now</button>')}</div>
       <div class="sect"><h3>Earned</h3></div>
       ${got ? `<div class="badges">${A.filter(a => a.unlocked).map(card).join("")}</div>` : '<p class="small muted">Nothing yet. Finish a stretch and your first one is yours.</p>'}
       <div class="sect"><h3>Still to earn</h3></div>
       <div class="badges">${A.filter(a => !a.unlocked).map(card).join("") || '<p class="small muted">You have them all. Well done.</p>'}</div>
-      <p class="small faint" style="margin-top:12px">Streaks count days with at least one finished stretch. Drinks and posture checks count towards their own badges.</p>` };
+      <p class="small faint" style="margin-top:12px">Streaks count days with at least one finished stretch. ${S.config.workHours.enabled ? "Your days off don't break one." : "Weekends don't break one, and you can set your own days off under Reminders."} Drinks and posture checks count towards their own badges.</p>` };
   },
 
   reminders() {
@@ -333,6 +336,8 @@ const VIEWS = {
       </div>
       <div class="sect"><h3>Keep out of the way</h3></div>
       <div class="group">
+        ${toggle("work", c.workHours.enabled, "Only in my work hours", "No cards on days off or outside these times. Days off never break a streak.")}
+        ${c.workHours.enabled ? `<div class="sub">${dayChips(c.workHours.days)}<div class="times" style="margin-top:10px"><input class="input num" type="time" data-k="ws" id="ws" value="${esc(c.workHours.start)}" aria-label="Work starts"><span class="muted">to</span><input class="input num" type="time" data-k="we" id="we" value="${esc(c.workHours.end)}" aria-label="Work ends"></div></div>` : ""}
         ${toggle("holdDuringCalls", c.holdDuringCalls, "Hold during calls", "No cards while your microphone or camera is in use.")}
         ${toggle("quiet", c.quietHours.enabled, "Quiet hours", "No cards between these times.", c.quietHours.enabled ? `<div class="times"><input class="input num" type="time" data-k="qs" id="qs" value="${esc(c.quietHours.start)}" aria-label="Quiet from"><span class="muted">to</span><input class="input num" type="time" data-k="qe" id="qe" value="${esc(c.quietHours.end)}" aria-label="Quiet until"></div>` : "")}
       </div>` };
@@ -354,6 +359,10 @@ const VIEWS = {
 
   look() {
     const c = S.config;
+    const place = s => Math.abs(s.dx) >= Math.abs(s.dy) ? (s.dx < 0 ? "Left" : "Right") : (s.dy < 0 ? "Upper" : "Lower");
+    const others = (S.screens || []).filter(s => !s.main), names = others.map(place);
+    const screens = [["main", "Main screen"], ...others.map((s, i) => [s.id, names[i] + " screen" + (names.filter(n => n === names[i]).length > 1 ? " (" + s.w + " × " + s.h + ")" : "")]), ["follow", "Whichever I'm using"]];
+    const cur = screens.some(s => s[0] === c.screen) ? c.screen : "main";
     const corner = (id, cls, label) => `<button class="${cls}" role="radio" aria-checked="${c.position === id}" aria-label="${label}" data-corner="${id}" data-k="corner-${id}"></button>`;
     return { sub: "Who shows up, and where.", html: `
       <div class="grid5" role="radiogroup" aria-label="Stretch buddy">
@@ -361,7 +370,9 @@ const VIEWS = {
       </div>
       <div class="sect"><h3>Where cards appear</h3></div>
       <div class="group"><div class="row"><div class="grow"><div class="label">Screen corner</div><div class="hint">Cards slide in here and stay out of your way.</div></div>
-        <div class="corners" role="radiogroup" aria-label="Corner">${corner("top-left", "tl", "Top left")}${corner("top-right", "tr", "Top right")}${corner("bottom-left", "bl", "Bottom left")}${corner("bottom-right", "br", "Bottom right")}</div></div></div>
+        <div class="corners" role="radiogroup" aria-label="Corner">${corner("top-left", "tl", "Top left")}${corner("top-right", "tr", "Top right")}${corner("bottom-left", "bl", "Bottom left")}${corner("bottom-right", "br", "Bottom right")}</div></div>
+        ${others.length || cur !== "main" ? `<div class="row"><div class="grow"><div class="label">Which screen</div><div class="hint">Your main screen is the one set in Windows display settings.</div></div></div>
+        <div class="sub"><div class="chips" role="radiogroup" aria-label="Which screen">${screens.map(([id, n], i) => `<button class="chip" role="radio" aria-checked="${id === cur}" data-screen="${esc(id)}" data-k="screen-${i}">${n}</button>`).join("")}</div></div>` : ""}</div>
       <div class="sect"><h3>Cards</h3></div>
       <div class="group">
         ${toggle("expandSteps", c.expandSteps, "Always show the steps", "Opens “How to” on every card so you can read the instructions straight away.")}
@@ -470,11 +481,14 @@ document.addEventListener("click", e => {
   else if (d.switch) {
     const on = t.getAttribute("aria-checked") !== "true";
     if (d.switch === "checkUpdates") save({ checkUpdates: on });
+    else if (d.switch === "work") save({ workHours: { enabled: on } });
     else if (d.switch === "quiet") save({ quietHours: { enabled: on } });
     else if (d.switch.includes(".")) { const [a, b] = d.switch.split("."); save({ [a]: { [b]: on } }); }
     else if (d.switch === "login") act("login", { on }, on ? "Noodle will open at sign-in" : "Noodle won't open at sign-in");
     else save({ [d.switch]: on });
   }
+  else if (d.day) save({ workHours: { days: toggleDay(S.config.workHours.days, Number(d.day)) } });
+  else if (d.screen) save({ screen: d.screen });
   else if (d.focus) save({ focus: d.focus });
   else if (d.char) save({ character: d.char });
   else if (d.corner) save({ position: d.corner });
@@ -493,6 +507,8 @@ document.addEventListener("change", e => {
     save({ enabledExercises: [...on] });
   } else if (t.id === "nd-drink" || t.id === "nd-posture") save({ [t.id.slice(3)]: { everyMinutes: Number(t.value) } });
   else if (t.id === "cd") save({ cooldownMinutes: Number(t.value) });
+  else if (t.id === "ws") save({ workHours: { start: t.value } });
+  else if (t.id === "we") save({ workHours: { end: t.value } });
   else if (t.id === "qs") save({ quietHours: { start: t.value } });
   else if (t.id === "qe") save({ quietHours: { end: t.value } });
 });

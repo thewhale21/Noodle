@@ -34,13 +34,15 @@ func (s appSys) Blocked() string {
 func (s appSys) Pause(t *time.Time)    { s.a.eng.Pause(t) }
 func (s appSys) ShowNow()              { s.a.eng.HandleEvent("show") }
 func (s appSys) ShowNudge(kind string) { s.a.eng.ShowNudge(kind) }
+func (s appSys) ShowSummary()          { s.a.eng.HandleEvent("show-summary") }
 func (s appSys) Intro()                { s.a.eng.ShowWelcome() }
 func (s appSys) RestartTimer()         { s.a.eng.RestartTimer() }
 func (s appSys) Login() bool           { return win.RunAtLogin() }
 func (s appSys) SetLogin(on bool) error {
 	return win.SetRunAtLogin(on, s.a.exe)
 }
-func (s appSys) Open(path string) { win.OpenFile(path) }
+func (s appSys) Open(path string)              { win.OpenFile(path) }
+func (s appSys) Screens() []settingsapi.Screen { return win.Screens() }
 
 // openSettings shows the settings window, or brings it forward if it's already open. pane may be "".
 func (a *app) openSettings(pane string) {
