@@ -98,6 +98,7 @@ type app struct {
 	exe      string
 	log      *logger
 	upd      *update.Service
+	pages    win.Pages // how windows are shown on this PC
 
 	setMu      sync.Mutex
 	setWin     *win.AppWindow
@@ -131,14 +132,19 @@ func runApp(openSettings, justUpdated bool) {
 		return
 	}
 
-	browser, berr := win.FindBrowser()
-	if berr != nil {
-		log.Log(berr.Error())
-		go win.Error("Noodle", "Noodle shows its cards in Microsoft Edge or Google Chrome, and couldn't find either.\n\nInstall one of them and restart Noodle.")
+	pages := win.FindPages(filepath.Join(dir, "webview"), st.Config().EdgeWindows, log.Log)
+	if !pages.OK() {
+		log.Log("no WebView2, Edge or Chrome")
+		go win.Error("Noodle", "Noodle needs Microsoft Edge, Google Chrome or Microsoft's WebView2 to show its cards, and couldn't find any of them.\n\nInstall one and restart Noodle.")
 	}
-	edge := &win.EdgeWindow{Browser: browser, Profile: filepath.Join(dir, "edge-profile"), Debug: log.Log,
-		Screen: func() string { return st.Config().Screen }}
-	host := cardhost.New(assets.Resources(), srv, edge)
+	screen := func() string { return st.Config().Screen }
+	var window cardhost.Window = &win.EdgeWindow{Browser: pages.Browser, Profile: filepath.Join(dir, "edge-profile"), Debug: log.Log,
+		Screen: screen}
+	if pages.View != nil {
+		window = &cardhost.Fallback{Second: window, Debug: log.Log,
+			First: &win.WebCard{View: pages.View, Screen: screen, AnimationsOff: func() bool { return !win.AnimationsOn() }}}
+	}
+	host := cardhost.New(assets.Resources(), srv, window)
 	host.Debug = log.Log
 	host.AnimationsOff = func() bool { return !win.AnimationsOn() }
 	host.KeepWarm = func() bool { return st.Config().KeepWarm }
@@ -146,7 +152,7 @@ func runApp(openSettings, justUpdated bool) {
 	host.OnAction = eng.HandleAction
 
 	exe, _ := os.Executable()
-	a := &app{st: st, eng: eng, settings: hooks.Settings{Path: hooks.DefaultPath()}, exe: exe, log: log}
+	a := &app{st: st, eng: eng, pages: pages, settings: hooks.Settings{Path: hooks.DefaultPath()}, exe: exe, log: log}
 	a.upd = a.newUpdater()
 	a.tray, err = win.NewTray(assets.Icon, "Noodle", a.menu)
 	if err != nil {
@@ -286,8 +292,10 @@ func runUninstall(args []string) {
 	}
 	// The browser profiles and downloads are only caches, and can be hundreds of MB. The settings, badges and
 	// stretch log stay, so installing again picks up where this left off.
-	for _, d := range []string{"edge-profile", "ui-profile", "updates"} {
-		os.RemoveAll(filepath.Join(dataDir(), d))
+	for _, d := range []string{"webview", "edge-profile", "ui-profile", "updates"} {
+		for i := 0; i < 8 && os.RemoveAll(filepath.Join(dataDir(), d)) != nil; i++ {
+			time.Sleep(250 * time.Millisecond) // the browser lets go of its files a moment after we quit
+		}
 	}
 	win.SetRunAtLogin(false, "")
 	win.UnregisterUninstall()

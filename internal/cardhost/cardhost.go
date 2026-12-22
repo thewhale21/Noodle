@@ -63,6 +63,27 @@ type Host struct {
 	cardNow   float64 // current card height, grows when "How to" opens
 }
 
+const defaultRadius = 18 // the card's own, in card.html
+
+// slidesIn is true for a window that opens out of sight and makes the card's entrance itself, in Unpark.
+func (h *Host) slidesIn() bool {
+	x, ok := h.Win.(interface{ SlidesIn() bool })
+	return ok && x.SlidesIn()
+}
+
+// reveal brings the window forward, unless the card has gone or been replaced in the meantime.
+func (h *Host) reveal(gen int) {
+	time.Sleep(80 * time.Millisecond) // let the page draw the new card before it is shown
+	h.mu.Lock()
+	ok := h.gen == gen && h.visible
+	g := h.geom
+	g.H = h.cardNow + 2*h.pad // it may have grown already, with the steps open
+	h.mu.Unlock()
+	if x, can := h.Win.(interface{ Unpark(Geometry) }); can && ok {
+		x.Unpark(g)
+	}
+}
+
 var cardRe = regexp.MustCompile(`window\.CARD\s*=\s*\{\s*width:\s*([\d.]+)\s*,\s*height:\s*([\d.]+)\s*,\s*pad:\s*([\d.]+)`)
 
 func New(res fs.FS, srv *cardsrv.Server, win Window) *Host {
@@ -83,11 +104,15 @@ func New(res fs.FS, srv *cardsrv.Server, win Window) *Host {
 func (h *Host) debug(f string, a ...any) { h.Debug(fmt.Sprintf(f, a...)) }
 
 func (h *Host) geometry(position string, inset float64, cardH float64) Geometry {
+	radius := float64(defaultRadius)
+	if x, ok := h.Win.(interface{ CornerRadius() float64 }); ok {
+		radius = x.CornerRadius()
+	}
 	return Geometry{
 		Position: position, Inset: inset,
 		AnchorTop:   !strings.HasPrefix(position, "bottom"),
 		AnchorRight: !strings.HasSuffix(position, "left"),
-		W:           h.cardW + 2*h.pad, Pad: h.pad, Radius: 18, H: cardH + 2*h.pad,
+		W:           h.cardW + 2*h.pad, Pad: h.pad, Radius: radius, H: cardH + 2*h.pad,
 	}
 }
 
@@ -102,8 +127,11 @@ func (h *Host) Show(payload map[string]any, position string, inset float64, func
 	if !g.AnchorTop {
 		anchor = "bottom"
 	}
-	payload["layout"] = map[string]any{"t": h.pad, "r": h.pad, "b": h.pad, "l": h.pad, "edge": edge, "anchor": anchor}
+	payload["layout"] = map[string]any{"t": h.pad, "r": h.pad, "b": h.pad, "l": h.pad, "edge": edge, "anchor": anchor, "radius": g.Radius}
 	payload["entrance"] = "slide"
+	if h.slidesIn() {
+		payload["entrance"] = "still"
+	}
 	if h.AnimationsOff != nil && h.AnimationsOff() {
 		payload["entrance"] = "fade"
 	}
@@ -125,12 +153,7 @@ func (h *Host) Show(payload map[string]any, position string, inset float64, func
 		h.cardNow = h.cardH
 		h.gen++
 		h.Srv.Push(js)
-		go func() {
-			time.Sleep(80 * time.Millisecond) // let the page draw the new card before it is shown
-			if x, ok := h.Win.(interface{ Unpark(Geometry) }); ok {
-				x.Unpark(g)
-			}
-		}()
+		go h.reveal(h.gen)
 	case h.launching: // still opening: the newest card is the one to show once it's up
 		h.pendingJS = js
 	default:
@@ -160,6 +183,9 @@ func (h *Host) open() {
 		case <-h.Srv.Connected():
 		case <-time.After(10 * time.Second):
 			err = fmt.Errorf("the card page never connected")
+			if x, ok := h.Win.(interface{ GiveUp() }); ok {
+				defer x.GiveUp() // it opened but doesn't work: try the other kind next time
+			}
 		}
 	}
 
@@ -183,6 +209,9 @@ func (h *Host) open() {
 	h.windowUp = true
 	h.Srv.Push(h.pendingJS)
 	h.pendingJS = ""
+	if h.slidesIn() {
+		go h.reveal(h.gen)
+	}
 }
 
 // Hide plays the exit for reason (done, snoozed, stopped, ignored, closed). The page posts "gone" when

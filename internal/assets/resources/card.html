@@ -407,6 +407,7 @@
     L = Object.assign({ t: 24, r: 24, b: 24, l: 24, edge: "right", anchor: "top" }, lay);
     document.body.style.padding = `${L.t}px ${L.r}px ${L.b}px ${L.l}px`;
     document.body.classList.toggle("bottom", L.anchor === "bottom");
+    if (L.radius) card.style.borderRadius = `${L.radius}px`;   // matches the window's own corners
   }
   // How far the card travels to be fully past the screen edge, shadow included.
   const slideDistance = () => L.edge === "left" ? -(L.l + 340 + 40) : document.body.clientWidth - L.l + 40;
@@ -483,6 +484,9 @@
       set(stage, { opacity: 0 }, "o");
       set(stage, { transform: "none" }, "t");
       set(card, { transform: "scale(0.3)" }, "bloom");
+    } else if (style === "still") {                 // the window itself slides in, with the card in place
+      set(stage, { opacity: 1 }, "o");
+      set(stage, { transform: "none" }, "t");
     } else if (style === "fade" || reduced()) {
       set(stage, { opacity: 0 }, "o");
       set(stage, { transform: "none" }, "t");
@@ -503,7 +507,7 @@
 
   window.enter = async function (style) {
     const my = ++flow;
-    if (reduced()) style = "fade";
+    if (reduced() && style !== "still") style = "fade";
     phase = "entering";
     let settled;
     if (style === "bloom") {        // the noodle landed: the card grows out of Toni's tile
@@ -511,6 +515,9 @@
       set(stage, { transform: "none" }, "t");
       anim(stage, [{ opacity: 0 }, { opacity: 1 }], M.fade, { key: "o", dur: 0.14 });
       settled = anim(card, [{ transform: "scale(0.3)" }, { transform: "none" }], M.enter, { key: "bloom" });
+    } else if (style === "still") {
+      lean(0.28);
+      settled = wait(480);
     } else if (style === "fade") {
       stopAnim(card, "bloom");
       set(stage, { transform: "none" }, "t");

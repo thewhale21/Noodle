@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- Cards, Settings and setup now open in Noodle's own windows, using the WebView2 engine built into Windows, instead of borrowed Edge windows. If a PC doesn't have it, Noodle uses Edge or Chrome as before.
+- On Windows 11, cards get the system's rounded corners and shadow, and slide in from the edge of the screen.
+- Settings > General has a "Use Edge windows" switch to go back, in case anything looks blank or wrong.
+
 ## 0.7.0
 
 - Cards stay on your main screen instead of following the mouse. Pick another screen, or go back to following, in Settings > Look and feel.

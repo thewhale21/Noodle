@@ -17,7 +17,7 @@ import (
 )
 
 // wizard shows the install steps as a web page in an Edge/Chrome app window and does the install the page asks for.
-func wizard(browser string) error {
+func wizard(pages win.Pages) error {
 	j := &job{}
 	srv := webui.New(assets.Resources(), "setup.html", "Noodle Setup", assets.Icon)
 	closeCh := make(chan struct{}, 1)
@@ -97,7 +97,7 @@ func wizard(browser string) error {
 	}
 	defer srv.Close()
 	profile := filepath.Join(os.TempDir(), "noodle-setup-ui")
-	w, err := win.OpenApp(browser, profile, url, "Noodle Setup", 760, 560)
+	w, err := pages.OpenApp(profile, url, "Noodle Setup", 760, 560)
 	if err != nil {
 		return err
 	}
@@ -106,7 +106,12 @@ func wizard(browser string) error {
 	for i := 0; i < 120 && j.isRunning(); i++ { // closed mid-install: let it finish rather than leave half a Noodle
 		time.Sleep(500 * time.Millisecond)
 	}
-	os.RemoveAll(profile) // best effort
+	for i := 0; i < 12; i++ { // best effort: the browser lets go of its files a moment after the window closes
+		if os.RemoveAll(profile) == nil && os.RemoveAll(setupViewDir()) == nil {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 	return nil
 }
 
@@ -119,3 +124,6 @@ func answersDir() string {
 	}
 	return defaultInstallDir()
 }
+
+// setupViewDir is where the setup window's browser keeps its files while it is open.
+func setupViewDir() string { return filepath.Join(os.TempDir(), "noodle-setup-view") }

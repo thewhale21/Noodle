@@ -397,9 +397,10 @@ const VIEWS = {
     return { sub: "Startup, updates, files and about.", html: `
       <div class="sect"><h3>Updates</h3></div>
       <div class="group">${updRows()}</div>
-      <div class="sect"><h3>Speed</h3></div>
+      <div class="sect"><h3>Windows and speed</h3></div>
       <div class="group">
-        ${toggle("keepWarm", S.config.keepWarm, "Instant stretch pop-ups", "Keeps the card's browser running quietly in the background so cards appear straight away. It uses roughly 150 to 300 MB of memory while Noodle runs. Off, each card takes about two seconds to open.")}
+        ${toggle("edgeWindows", S.config.edgeWindows, "Use Edge windows", "Only if cards or this window look blank or wrong. Goes back to showing them in Microsoft Edge. Quit and reopen Noodle to apply it.")}
+        ${toggle("keepWarm", S.config.keepWarm, "Instant stretch pop-ups", "Keeps the card's window running quietly in the background so cards appear straight away. It uses roughly 150 to 300 MB of memory while Noodle runs. Off, each card takes about two seconds to open.")}
       </div>
       <div class="sect"><h3>Startup and files</h3></div>
       <div class="group">

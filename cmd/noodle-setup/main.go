@@ -9,6 +9,7 @@
 //	  /HOOKS                      ...and also connect Claude Code (optional, off by default)
 //	  /NOSTARTUP                  ...but don't open at login
 //	  /D=C:\path                  install into this folder (Noodle gets its own subfolder there)
+//	  /EDGE                       show the setup window in Edge instead of WebView2
 //	  /CLASSIC                    plain dialog boxes instead of the setup window
 package main
 
@@ -35,7 +36,7 @@ func main() {
 	runtime.LockOSThread() // the shortcut code uses COM, which wants a fixed thread
 	win.InitDPI()
 
-	var silent, noStartup, withHooks, keep, classic bool
+	var silent, noStartup, withHooks, keep, classic, edge bool
 	dirArg := ""
 	for _, a := range os.Args[1:] {
 		switch u := strings.ToUpper(a); {
@@ -47,6 +48,8 @@ func main() {
 			noStartup = true
 		case u == "/KEEP":
 			keep = true
+		case u == "/EDGE":
+			edge = true
 		case u == "/CLASSIC":
 			classic = true
 		case strings.HasPrefix(u, "/D="):
@@ -82,8 +85,8 @@ func main() {
 	}
 
 	if !classic {
-		if browser, err := win.FindBrowser(); err == nil {
-			if err := wizard(browser); err == nil {
+		if pages := win.FindPages(setupViewDir(), edge, nil); pages.OK() {
+			if err := wizard(pages); err == nil {
 				return
 			}
 			// The window couldn't open: fall through to plain dialogs.

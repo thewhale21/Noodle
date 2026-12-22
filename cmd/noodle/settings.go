@@ -65,10 +65,9 @@ func (a *app) openSettings(pane string) {
 			a.setWin, a.setOpening = w, false
 			a.setMu.Unlock()
 		}
-		browser, err := win.FindBrowser()
-		if err != nil {
+		if !a.pages.OK() {
 			done(nil)
-			win.Error("Noodle", "Noodle's settings open in Microsoft Edge or Google Chrome, and neither was found.")
+			win.Error("Noodle", "Noodle needs Microsoft Edge, Google Chrome or Microsoft's WebView2 to show its settings, and couldn't find any of them.")
 			return
 		}
 		// Nothing of ours is open (checked above), so any "Noodle Settings" window is a stray, for
@@ -90,7 +89,7 @@ func (a *app) openSettings(pane string) {
 		if pane != "" {
 			url += "#pane=" + pane
 		}
-		w, err := win.OpenApp(browser, filepath.Join(dataDir(), "ui-profile"), url, "Noodle Settings", 800, 640)
+		w, err := a.pages.OpenApp(filepath.Join(dataDir(), "ui-profile"), url, "Noodle Settings", 800, 640)
 		if err != nil {
 			srv.Close()
 			done(nil)
@@ -164,7 +163,7 @@ func (a *app) offerUpdate(r *update.Release) {
 	if a.st.State().SkippedVersion == r.Version {
 		return
 	}
-	if _, err := win.FindBrowser(); err != nil {
+	if !a.pages.OK() {
 		a.offerUpdateDialog(r)
 		return
 	}
