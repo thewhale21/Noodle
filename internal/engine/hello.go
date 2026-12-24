@@ -21,6 +21,15 @@ func (e *Engine) Hello() {
 	e.helloTick()
 }
 
+// Updated is Hello for the first start after an update from the card. It shows even with hellos switched off,
+// or the update would seem to end in nothing.
+func (e *Engine) Updated(version string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.hello, e.newVersion = "Noodle is up to date", version
+	e.helloTick()
+}
+
 // noticeReturn asks for a hello when a PC that was locked or asleep for a real break is back. now is the wall clock.
 func (e *Engine) noticeReturn(now time.Time, asleep bool) {
 	locked := e.Env.Locked != nil && e.Env.Locked()
@@ -46,15 +55,20 @@ func (e *Engine) helloTick() bool {
 	if reason == Locked {
 		return false // it's for whoever unlocks it
 	}
-	e.hello = ""
-	if !e.Store.Config().SayHello || e.current != nil || e.welcomeShowing || e.delayTimer != nil {
+	version := e.newVersion
+	e.hello, e.newVersion = "", ""
+	if (!e.Store.Config().SayHello && version == "") || e.current != nil || e.welcomeShowing || e.delayTimer != nil {
 		return false
 	}
 	if reason != "" {
 		e.debug("not saying hello: %s", reason)
 		return false
 	}
-	e.present(e.helloCard(title), 0, 0, "")
+	card := e.helloCard(title)
+	if version != "" {
+		card.Instruction = "You now have " + version + ", and I'm back in the background."
+	}
+	e.present(card, 0, 0, "")
 	return true
 }
 

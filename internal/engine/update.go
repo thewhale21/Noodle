@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"time"
 
 	"noodle/internal/store"
@@ -10,16 +11,13 @@ import (
 // reminders do, but is never logged and never counts as a stretch.
 const UpdateID = "update"
 
-// UpdateInstallDelay lets the card finish its goodbye before the installer takes the app away.
-var UpdateInstallDelay = 1500 * time.Millisecond
-
 // UpdateOffer is a new version to ask about. Install runs when the user taps Update now; Later runs on its
 // own goroutine when the card goes away without that, with the outcome ("snoozed", "ignored", "closed").
 type UpdateOffer struct {
 	Version string
 	Current string
-	Notes   []string // a few lines of what's new, shown under "What's new"
-	Install func()
+	Notes   []string     // a few lines of what's new, shown under "What's new"
+	Install func() error // downloads and starts the installer; returns once that has worked or failed
 	Later   func(outcome string)
 }
 
@@ -70,15 +68,47 @@ func (e *Engine) updateFinished(outcome string) {
 	if o == nil {
 		return
 	}
-	if outcome == "done" {
-		e.debug("update to %s accepted", o.Version)
-		if o.Install != nil {
-			time.AfterFunc(UpdateInstallDelay, o.Install)
-		}
+	if e.updating { // closed by hand on the way, or it failed
+		e.updating = false
 		return
 	}
 	e.debug("update to %s not now (%s)", o.Version, outcome)
 	if o.Later != nil {
 		go o.Later(outcome)
 	}
+}
+
+// startUpdate: Update now was pressed. The card stays up, showing the download, until the installer restarts Noodle.
+func (e *Engine) startUpdate() {
+	o := e.update
+	if o == nil || o.Install == nil {
+		e.finish("done")
+		return
+	}
+	e.debug("update to %s accepted", o.Version)
+	e.cancelDismiss()
+	e.updating, e.started = true, true
+	go func() {
+		if err := o.Install(); err != nil {
+			e.mu.Lock()
+			defer e.mu.Unlock()
+			if e.updating {
+				e.finish("closed")
+			}
+		}
+	}()
+}
+
+// UpdateProgress shows how the download is getting on, if the update card is up for it.
+func (e *Engine) UpdateProgress(part float64, installing bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.updating {
+		return
+	}
+	text := fmt.Sprintf("Downloading, %d%%", int(part*100))
+	if installing {
+		part, text = 1, "Installing. Back in a moment."
+	}
+	e.Card.SetProgress(part, text)
 }

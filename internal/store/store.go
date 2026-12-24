@@ -244,6 +244,7 @@ type State struct {
 	LastUpdateCheck *time.Time `json:"lastUpdateCheck,omitempty"` // last time GitHub was asked
 
 	LastSummary string `json:"lastSummary,omitempty"` // the Monday of the last week summed up
+	QuietUpdate bool   `json:"quietUpdate,omitempty"` // updating from the card: come back with a card too, not with Settings
 
 	Achievements       map[string]time.Time `json:"achievements,omitempty"`       // unlocked achievement id -> when
 	AchievementsSeeded bool                 `json:"achievementsSeeded,omitempty"` // history was credited silently once

@@ -358,17 +358,10 @@ func (s *Service) Skip() {
 
 // Install downloads the available release, verifies it and hands it to Install. It runs on the caller's
 // goroutine; poll Status for progress.
-func (s *Service) InstallLatest(ctx context.Context) error { return s.InstallAfter(ctx, nil) }
-
-// InstallAfter is InstallLatest with something to do first, such as opening the window that shows progress.
-// Status already says "downloading" by then.
-func (s *Service) InstallAfter(ctx context.Context, ready func()) error {
+func (s *Service) InstallLatest(ctx context.Context) error {
 	r, err := s.claim()
 	if err != nil {
 		return err
-	}
-	if ready != nil {
-		ready()
 	}
 	return s.install(ctx, r)
 }

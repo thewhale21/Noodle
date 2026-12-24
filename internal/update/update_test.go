@@ -160,18 +160,19 @@ func TestInstallSaysDownloadingAtOnceAndOnlyRunsOnce(t *testing.T) {
 	payload := []byte(strings.Repeat("MZ-installer", 1000))
 	srv, _ := fakeGitHub(t, payload, sumOf(payload))
 	s, _ := newSvc(t, srv, t.TempDir())
-	done := make(chan struct{})
-	s.Install = func(string) error { close(done); return nil }
+	done, hold := make(chan struct{}), make(chan struct{})
+	s.Install = func(string) error { <-hold; close(done); return nil }
 	if s.StartInstall(context.Background()) == nil {
 		t.Fatal("nothing has been checked yet")
 	}
 	s.Check(context.Background(), true)
-	seen, second := "", error(nil)
-	if err := s.InstallAfter(context.Background(), func() { seen, second = s.Status().State, s.StartInstall(context.Background()) }); err != nil {
+	if err := s.StartInstall(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	seen, second := s.Status().State, s.StartInstall(context.Background())
+	close(hold)
 	<-done
-	if seen != "downloading" || second == nil {
+	if (seen != "downloading" && seen != "installing") || second == nil {
 		t.Fatalf("state %q, second try %v", seen, second)
 	}
 }

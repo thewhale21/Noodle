@@ -228,6 +228,12 @@ func (h *Host) SetSubtitle(text string) {
 	h.Srv.Push("window.setSubtitle(" + string(data) + ")")
 }
 
+// SetProgress moves the bar on an update card, and says how it's going.
+func (h *Host) SetProgress(part float64, text string) {
+	data, _ := json.Marshal(text)
+	h.Srv.Push(fmt.Sprintf("window.setProgress(%.3f, %s)", part, data))
+}
+
 func (h *Host) closeLocked() {
 	if h.windowUp {
 		h.windowUp = false

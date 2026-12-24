@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+
+- Updating from the pop-up card now stays on the card. It shows the download, then a short card says you're up to date. Settings no longer opens before or after.
+
 ## 0.13.0
 
 - A short hello card when Noodle starts, and when you're back after 5 minutes or more with the PC locked or asleep. It says Noodle is running and when your next stretch is due. Switch it off in Settings > General.

@@ -29,6 +29,7 @@
   window.setSubtitle(text)               Claude finished while the card is up.
   window.leave(reason)                   done | snoozed | stopped | ignored | closed. Finishes any
                                          celebration, plays the exit, then posts "gone".
+  window.setProgress(part, text)         0..1 and a line of text, on an update card after "Update now"
   window.resized(id)                     Swift's ack for a resize, height changes animate once there's room.
 
   JS -> Swift: webkit.messageHandlers.posture.postMessage(
@@ -181,6 +182,7 @@
 
   .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--track); opacity: 0; }
   .progress > div { height: 100%; background: var(--bar); transform-origin: left; transform: scaleX(0); transition: background-color .3s ease; }
+  .card.updating .progress > div { transition: transform .25s linear; }
   .card.finished .progress > div { background: var(--ok); }
 
   .ex { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -740,6 +742,7 @@
   const CHECK = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--ok)"/><path class="tick" d="M5.2 9.3 L7.8 11.8 L12.8 6.6" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="11" stroke-dashoffset="11"/></svg>';
   const TROPHY = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--accent)"/><path d="M5.8 4.6 H12.2 V7.2 A3.2 3.2 0 0 1 5.8 7.2 Z M5.8 5.6 H4.2 Q4.2 8 6 8.2 M12.2 5.6 H13.8 Q13.8 8 12 8.2 M9 10.4 V12.2 M6.8 13 H11.2" fill="none" stroke="var(--bg)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CLOCK = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--tile)"/><path d="M9 5.2 V9.2 L11.6 10.8" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const DOWN = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--tile)"/><path d="M9 4.8 V11 M6.2 8.6 L9 11.4 L11.8 8.6 M6 13.4 H12" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   function setFigure(p) {
     const fig = $("fig");
@@ -792,7 +795,8 @@
     nudged = interacted = hovering = false;
     ex = { state: "ready", kind: p.kind || "", tag: p.tag || "", duration: p.durationSeconds || 0, doneToday: p.doneToday || 0,
            snooze: p.snoozeMinutes || 10, unlock: p.unlock || "", bye: p.byeText || "", howLabel: p.howLabel || "How to", doneText: p.doneText || "", wave: p.waveSVG || "", peek: false, nudgeAfter: p.nudgeAfter };
-    card.classList.remove("stopped", "welcome", "setup-open", "pick-open", "running", "finished", "open");
+    card.classList.remove("stopped", "welcome", "setup-open", "pick-open", "running", "finished", "open", "updating");
+    $("bar").style.transform = "";
     card.classList.toggle("can-swap", !!p.canSwap && !p.kind);
     card.classList.toggle("no-snooze", !!p.noSnooze);
     card.classList.toggle("notice", ["update", "summary", "hello"].includes(p.kind));
@@ -873,9 +877,22 @@
     if (ex.state === "finished" || phase === "leaving") return;
     ex.state = "finished";
     stopClock();
-    celebrating = celebrate();
+    if (ex.kind === "update") startUpdate(); else celebrating = celebrate();
     send({ action: "done" });
   }
+
+  // Update now: the card stays, and shows how the download is getting on until Noodle restarts.
+  function startUpdate() {
+    card.classList.add("updating");
+    $("name").textContent = "Updating Noodle";
+    showNote(DOWN, "Starting the download…");
+    anim($("progress"), [{ opacity: 0 }, { opacity: 1 }], M.fade, { key: "o", dur: 0.3 });
+  }
+  window.setProgress = (part, text) => {
+    if (!card.classList.contains("updating")) return;
+    $("noteText").textContent = text;
+    $("bar").style.transform = `scaleX(${part})`;
+  };
 
   function showNote(icon, text) {
     const note = $("note"), controls = $("controls");
@@ -913,8 +930,6 @@
       rollMeta(n);
     } else if (ex.doneText) {
       showNote(CHECK, ex.doneText);
-    } else if (ex.kind === "update") {
-      showNote(CHECK, "Updating. Back in a few seconds.");
     } else if (ex.kind) {
       const first = n === 1;
       showNote(CHECK, ex.kind === "drink" ? (first ? "Lovely. First drink today." : `Lovely. That's ${n} today.`) : (first ? "Nice. First check today." : `Nice. That's ${n} today.`));

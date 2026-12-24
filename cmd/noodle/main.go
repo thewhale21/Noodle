@@ -174,8 +174,18 @@ func runApp(openSettings, justUpdated bool) {
 	eng.Start()
 	a.refresh()
 
+	// An update from the card ends with a card, one from Settings with Settings.
+	fromCard := justUpdated && st.State().QuietUpdate
+	if st.State().QuietUpdate {
+		st.UpdateState(func(s *store.State) { s.QuietUpdate = false })
+	}
+	if fromCard {
+		openSettings = false
+	}
 	// First launch: say hi.
-	if s := st.State(); s.Onboarded == nil || !*s.Onboarded {
+	if s := st.State(); fromCard {
+		time.AfterFunc(3*time.Second, func() { eng.Updated(version) })
+	} else if s.Onboarded == nil || !*s.Onboarded {
 		time.AfterFunc(1500*time.Millisecond, eng.ShowWelcome)
 	} else if !openSettings { // a window of its own says it's running just as well
 		time.AfterFunc(3*time.Second, eng.Hello)

@@ -101,18 +101,6 @@ func (a *app) openSettings(pane string) {
 	}()
 }
 
-// waitForSettings waits until the settings window is up, or limit has passed.
-func (a *app) waitForSettings(limit time.Duration) {
-	for end := time.Now().Add(limit); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
-		a.setMu.Lock()
-		up := a.setWin.Alive()
-		a.setMu.Unlock()
-		if up {
-			return
-		}
-	}
-}
-
 // ---- Updates ----
 
 func (a *app) newUpdater() *update.Service {
@@ -178,17 +166,16 @@ func (a *app) offerUpdate(r *update.Release) {
 	}
 	shown := a.eng.ShowUpdate(engine.UpdateOffer{
 		Version: r.Version, Current: version, Notes: releaseNotes(r.Notes),
-		Install: func() {
-			if err := a.upd.InstallAfter(context.Background(), func() {
-				a.openSettings("overview") // which shows how the download is getting on
-				a.waitForSettings(4 * time.Second)
-			}); err != nil {
+		Install: func() error {
+			err := a.updateFromCard()
+			if err != nil {
 				a.log.Log("update failed: " + err.Error())
 				offerMu.Lock()
 				a.offered = "" // the next daily check asks again
 				offerMu.Unlock()
-				win.Error("Noodle", "Couldn't update:\n\n"+err.Error())
+				go win.Error("Noodle", "Couldn't update:\n\n"+err.Error())
 			}
+			return err
 		},
 		Later: func(outcome string) {
 			offerMu.Lock()
@@ -206,6 +193,46 @@ func (a *app) offerUpdate(r *update.Release) {
 	offerMu.Lock()
 	a.offered = r.Version
 	offerMu.Unlock()
+}
+
+// updateFromCard downloads and installs the update with its progress on the card, and leaves a note for the new
+// version to come back with a card as well, rather than with Settings.
+func (a *app) updateFromCard() error {
+	for joined := false; ; joined = true { // already started from Settings: follow that one
+		st := a.upd.Status()
+		if st.State != "downloading" && st.State != "installing" {
+			if joined {
+				return errors.New(st.Error)
+			}
+			break
+		}
+		a.eng.UpdateProgress(st.Progress, st.State == "installing")
+		time.Sleep(200 * time.Millisecond)
+	}
+	quiet := func(on bool) { a.st.UpdateState(func(s *store.State) { s.QuietUpdate = on }) }
+	quiet(true)
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		t := time.NewTicker(200 * time.Millisecond)
+		defer t.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-t.C:
+				if st := a.upd.Status(); st.State == "downloading" {
+					a.eng.UpdateProgress(st.Progress, false)
+				}
+			}
+		}
+	}()
+	if err := a.upd.InstallLatest(context.Background()); err != nil {
+		quiet(false)
+		return err
+	}
+	a.eng.UpdateProgress(1, true)
+	return nil
 }
 
 // releaseNotes turns a release's markdown bullets into a few short lines for the card.

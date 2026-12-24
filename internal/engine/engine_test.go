@@ -18,6 +18,7 @@ type fakeCard struct {
 	functions []string
 	hides     []string
 	subtitles []string
+	progress  []string
 }
 
 func (f *fakeCard) Show(p map[string]any, pos string, inset float64, fn string) {
@@ -29,6 +30,11 @@ func (f *fakeCard) Show(p map[string]any, pos string, inset float64, fn string) 
 func (f *fakeCard) SetSubtitle(s string) {
 	f.mu.Lock()
 	f.subtitles = append(f.subtitles, s)
+	f.mu.Unlock()
+}
+func (f *fakeCard) SetProgress(part float64, s string) {
+	f.mu.Lock()
+	f.progress = append(f.progress, s)
 	f.mu.Unlock()
 }
 func (f *fakeCard) Hide(r string) { f.mu.Lock(); f.hides = append(f.hides, r); f.mu.Unlock() }
@@ -487,9 +493,8 @@ func TestCardsAskedForWhileOneIsUpQueueBehindIt(t *testing.T) {
 
 func TestUpdateCardInstallsOnUpdateNow(t *testing.T) {
 	e, fc, st := setup(t, nil)
-	UpdateInstallDelay = 10 * time.Millisecond
 	installed := make(chan bool, 1)
-	if !e.ShowUpdate(UpdateOffer{Version: "9.9.9", Current: "1.0.0", Notes: []string{"Shiny"}, Install: func() { installed <- true }}) {
+	if !e.ShowUpdate(UpdateOffer{Version: "9.9.9", Current: "1.0.0", Notes: []string{"Shiny"}, Install: func() error { installed <- true; return nil }}) {
 		t.Fatal("update card refused")
 	}
 	if fc.nShows() != 1 {
@@ -515,7 +520,7 @@ func TestUpdateCardSnoozeAndIgnoreCallLater(t *testing.T) {
 		e, _, st := setup(t, nil)
 		got := make(chan string, 1)
 		installed := false
-		e.ShowUpdate(UpdateOffer{Version: "9.9.9", Current: "1.0.0", Install: func() { installed = true }, Later: func(o string) { got <- o }})
+		e.ShowUpdate(UpdateOffer{Version: "9.9.9", Current: "1.0.0", Install: func() error { installed = true; return nil }, Later: func(o string) { got <- o }})
 		e.HandleAction(tc.action)
 		select {
 		case o := <-got:
@@ -866,5 +871,35 @@ func TestCardCanStayUntilClosed(t *testing.T) {
 		if _, err := st.Patch([]byte(raw)); (err == nil) != ok {
 			t.Errorf("%s: %v", raw, err)
 		}
+	}
+}
+
+func TestUpdateStaysOnTheCard(t *testing.T) {
+	e, fc, st := setup(t, func(c *store.Config) { c.CardSeconds = 0.05 })
+	fail, later := make(chan error), false
+	offer := UpdateOffer{Version: "9.9.9", Current: "1.0.0", Notes: []string{"Shiny"}, Install: func() error { return <-fail }, Later: func(string) { later = true }}
+	e.ShowUpdate(offer)
+	e.UpdateProgress(0.5, false) // not started, so nothing to show
+	e.HandleAction("done")
+	e.UpdateProgress(0.42, false)
+	for _, a := range []string{"done", "snooze", "howto", "hover:on", "hover:off"} {
+		e.HandleAction(a)
+	}
+	e.HandleEvent("show")
+	time.Sleep(100 * time.Millisecond)
+	e.UpdateProgress(1, true)
+	if fc.lastHide() != "" || fc.nShows() != 1 || strings.Join(fc.progress, "|") != "Downloading, 42%|Installing. Back in a moment." {
+		t.Fatalf("hides %v, shows %d, progress %q", fc.hides, fc.nShows(), fc.progress)
+	}
+	fail <- os.ErrDeadlineExceeded
+	waitFor(t, "the card to go when it fails", func() bool { return fc.lastHide() == "closed" })
+	if later || len(st.DoneEvents()) != 0 {
+		t.Fatal("a failed update isn't a snooze or a stretch")
+	}
+
+	e, fc, _ = setup(t, func(c *store.Config) { c.SayHello = false })
+	e.Updated("9.9.9")
+	if p := fc.lastShow(); p["id"] != HelloID || !strings.Contains(p["instruction"].(string), "9.9.9") {
+		t.Fatalf("%v", p)
 	}
 }

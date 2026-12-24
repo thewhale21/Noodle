@@ -17,6 +17,7 @@ import (
 type Card interface {
 	Show(payload map[string]any, position string, inset float64, function string)
 	SetSubtitle(text string)
+	SetProgress(part float64, text string) // on the update card, 0 to 1
 	Hide(reason string)
 }
 
@@ -74,11 +75,13 @@ type Engine struct {
 	lastSave        time.Time
 	lockedAt        time.Time // since when the PC has been locked, if it is
 	hello           string    // the title of the hello card that's due, if one is
+	newVersion      string    // set when that hello is about an update
 	away            bool      // said so in the log already
 	lastCard        time.Time // when any card last opened or closed, so reminders don't stack
 	queue           []string  // cards asked for while another was up: "stretch", "drink" or "posture"
 	drainPending    bool
 	update          *UpdateOffer // the new version being asked about, while its card is up or queued
+	updating        bool         // Update now was pressed; its card shows the progress
 	quit            chan struct{}
 }
 
@@ -140,6 +143,9 @@ func (e *Engine) HandleAction(action string) {
 	switch {
 	case action == "start":
 		e.startSet()
+	case e.updating && action != "window-closed" && !strings.HasPrefix(action, "hover:"): // nothing to press until it's done
+	case action == "done" && e.current != nil && e.current.ID == UpdateID:
+		e.startUpdate()
 	case action == "done":
 		e.finish("done")
 	case action == "snooze":
